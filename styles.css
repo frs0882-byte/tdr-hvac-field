@@ -3057,8 +3057,8 @@ body {
 /* 各列のA4縦最適幅 */
 .col-chk { width: 5%; text-align: center !important; }
 .col-no  { width: 5%; text-align: center !important; }
-.col-loc { width: 23%; }
-.col-eqp { width: 23%; }
+.col-loc { width: 22%; }
+.col-eqp { width: 24%; }
 .col-req { width: 19%; }
 .col-nte { width: 16%; }
 .col-mem { width: 9%; }
@@ -3127,8 +3127,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  flex-wrap: nowrap;
+  gap: 3px 4px;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .paper-equip-pill {
@@ -3138,9 +3139,12 @@ body {
   background: #ffffff;
   border-radius: 3px;
   padding: 1px 4px;
-  font-size: 7.6pt;
+  font-size: 7.4pt;
   font-weight: 700;
-  white-space: nowrap;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: break-word;
+  max-width: 100%;
 }
 
 .paper-equip-pill.pac { border-color: #0f766e; color: #0f766e; }
