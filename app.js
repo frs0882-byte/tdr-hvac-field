@@ -828,7 +828,7 @@ class HVACApp {
       });
     });
 
-    // 一覧タブからシート出力へジャンプ（まとめ方も連動）
+    // 一覧タブからシート出力へジャンプ（まとめ方・タグ区分も連動）
     document.getElementById('go-to-export-with-view-btn')?.addEventListener('click', () => {
       const viewToExportMap = {
         card: 'expanded',
@@ -842,7 +842,13 @@ class HVACApp {
       document.querySelectorAll('#export-mode-tabs .view-mode-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.exportMode === this.exportSheetMode);
       });
+      const srcSel = document.getElementById('export-filter-source');
+      if (srcSel) srcSel.value = 'list';
+      const expTagSel = document.getElementById('export-tag-filter-select');
+      const listTagSel = document.getElementById('filter-tag-select');
+      if (expTagSel && listTagSel) expTagSel.value = listTagSel.value || '';
       this.switchTab('tab-export');
+      this.renderSpreadsheetPreview();
     });
 
     // リスト検索・各種フィルター・ソート
@@ -865,6 +871,7 @@ class HVACApp {
       'filter-floor-select',
       'filter-unit-type-select',
       'filter-equipment-select',
+      'filter-tag-select',
       'filter-photo-select',
       'filter-work-status-select',
       'sort-order-select'
@@ -872,6 +879,7 @@ class HVACApp {
       document.getElementById(id)?.addEventListener('change', () => {
         this.renderRecordsList();
         this.renderSpreadsheetPreview();
+        this.renderReportCards();
       });
     });
 
@@ -886,6 +894,7 @@ class HVACApp {
         'filter-floor-select',
         'filter-unit-type-select',
         'filter-equipment-select',
+        'filter-tag-select',
         'filter-photo-select',
         'filter-work-status-select'
       ].forEach(id => {
@@ -896,6 +905,7 @@ class HVACApp {
       if (sortEl) sortEl.value = 'hierarchy';
       this.renderRecordsList();
       this.renderSpreadsheetPreview();
+      this.renderReportCards();
       this.showToast('🔄 フィルタ・並べ替え条件をリセットしました');
     });
 
@@ -926,6 +936,13 @@ class HVACApp {
       this.renderChecklistView();
     });
 
+    // 作業チェック タグ・作成元区分フィルタ
+    document.getElementById('check-tag-select')?.addEventListener('change', () => {
+      this.renderChecklistView();
+      this.renderSpreadsheetPreview();
+      this.renderReportCards();
+    });
+
     // 作業チェック 並べ替え
     document.getElementById('check-sort-order')?.addEventListener('change', () => {
       this.renderChecklistView();
@@ -936,6 +953,8 @@ class HVACApp {
       const input = document.getElementById('check-search-input');
       if (input) input.value = '';
       document.getElementById('check-clear-search-btn')?.classList.add('hidden');
+      const tagSel = document.getElementById('check-tag-select');
+      if (tagSel) tagSel.value = '';
       this.checkMultiFilters = {
         park: [], area: [], facility: [], floor: [], unitType: [], equipment: []
       };
@@ -943,6 +962,8 @@ class HVACApp {
       if (sortEl) sortEl.value = 'hierarchy';
       this.renderCheckFilterButtonsAndChips();
       this.renderChecklistView();
+      this.renderSpreadsheetPreview();
+      this.renderReportCards();
       this.showToast('🔄 作業チェックの絞り込み条件をリセットしました');
     });
 
@@ -985,11 +1006,15 @@ class HVACApp {
 
     // 作業チェック画面からの印刷・シート出力連携
     document.getElementById('check-open-print-btn')?.addEventListener('click', () => {
-      this.openChecklistPrintPreview('checklist');
+      const checkTag = document.getElementById('check-tag-select')?.value || '';
+      this.openChecklistPrintPreview('checklist', 'blank', checkTag, '');
     });
     document.getElementById('check-goto-sheet-btn')?.addEventListener('click', () => {
       const srcSel = document.getElementById('export-filter-source');
       if (srcSel) srcSel.value = 'checklist';
+      const expTagSel = document.getElementById('export-tag-filter-select');
+      const checkTagSel = document.getElementById('check-tag-select');
+      if (expTagSel && checkTagSel) expTagSel.value = checkTagSel.value || '';
       this.exportSheetMode = 'checklist_print';
       document.querySelectorAll('#export-mode-tabs .view-mode-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.exportMode === 'checklist_print');
@@ -1011,6 +1036,19 @@ class HVACApp {
     document.getElementById('export-filter-source')?.addEventListener('change', () => {
       this.renderSpreadsheetPreview();
     });
+    document.getElementById('export-tag-filter-select')?.addEventListener('change', () => {
+      this.renderSpreadsheetPreview();
+    });
+    document.getElementById('export-keyword-filter')?.addEventListener('input', (e) => {
+      document.getElementById('clear-export-keyword-btn')?.classList.toggle('hidden', !e.target.value);
+      this.renderSpreadsheetPreview();
+    });
+    document.getElementById('clear-export-keyword-btn')?.addEventListener('click', () => {
+      const inp = document.getElementById('export-keyword-filter');
+      if (inp) inp.value = '';
+      document.getElementById('clear-export-keyword-btn')?.classList.add('hidden');
+      this.renderSpreadsheetPreview();
+    });
     document.getElementById('export-check-mark-mode')?.addEventListener('change', () => {
       this.renderSpreadsheetPreview();
     });
@@ -1019,7 +1057,11 @@ class HVACApp {
     document.getElementById('export-print-checklist-btn')?.addEventListener('click', () => {
       const src = document.getElementById('export-filter-source')?.value || 'list';
       const chkMode = document.getElementById('export-check-mark-mode')?.value || 'blank';
-      this.openChecklistPrintPreview(src, chkMode);
+      let tagVal = document.getElementById('export-tag-filter-select')?.value || '';
+      if (!tagVal && src === 'list') tagVal = document.getElementById('filter-tag-select')?.value || '';
+      if (!tagVal && src === 'checklist') tagVal = document.getElementById('check-tag-select')?.value || '';
+      const kwVal = document.getElementById('export-keyword-filter')?.value || '';
+      this.openChecklistPrintPreview(src, chkMode, tagVal, kwVal);
     });
     document.getElementById('copy-tsv-btn').addEventListener('click', () => this.copyToClipboardTSV());
     document.getElementById('download-csv-btn').addEventListener('click', () => this.downloadCSV());
@@ -1054,10 +1096,14 @@ class HVACApp {
       if (e.target.id === 'checklist-print-modal') this.closeChecklistPrintPreview();
     });
     document.getElementById('print-modal-source-select')?.addEventListener('change', () => this.renderChecklistPrintPreview());
+    document.getElementById('print-modal-tag-select')?.addEventListener('change', () => this.renderChecklistPrintPreview());
+    document.getElementById('print-modal-keyword-input')?.addEventListener('input', () => this.renderChecklistPrintPreview());
     document.getElementById('print-modal-check-select')?.addEventListener('change', () => this.renderChecklistPrintPreview());
     document.getElementById('exec-checklist-print-btn')?.addEventListener('click', () => this.executeChecklistPrint());
 
-    // 写真付きカルテ印刷（通常印刷モードを保証）
+    // 写真付きカルテ 対象・タグ絞り込み＆印刷
+    document.getElementById('report-filter-source')?.addEventListener('change', () => this.renderReportCards());
+    document.getElementById('report-tag-select')?.addEventListener('change', () => this.renderReportCards());
     document.getElementById('print-report-btn').addEventListener('click', () => {
       document.body.classList.remove('printing-checklist');
       window.print();
@@ -1796,7 +1842,80 @@ class HVACApp {
     return Math.max(...matches.map(m => parseInt(m[1], 10)));
   }
 
-  // 登録データからエリア・施設・階層のフィルタ選択肢を動的生成
+  // 登録データ内の【〇〇】タグ（特記事項等）を自動集計
+  getAvailableBracketTags() {
+    const recs = this.records || [];
+    const tagCounts = new Map();
+    let anyTagCount = 0;
+
+    recs.forEach(r => {
+      const notes = String(r?.notes || '');
+      const matches = notes.match(/【[^】\r\n]+】/g);
+      if (matches && matches.length > 0) {
+        anyTagCount++;
+        const uniq = new Set(matches);
+        uniq.forEach(t => {
+          tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+        });
+      }
+    });
+
+    // 「【Lic作成分】」は未取込の状態でもすぐ選択できるよう常に基準タグとして先頭候補に含める
+    const list = [{ tag: '【Lic作成分】', count: tagCounts.get('【Lic作成分】') || 0 }];
+    Array.from(tagCounts.entries())
+      .filter(([tag]) => tag !== '【Lic作成分】')
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'))
+      .forEach(([tag, count]) => list.push({ tag, count }));
+
+    return { tags: list, anyTagCount, totalCount: recs.length };
+  }
+
+  // タグ・作成元区分フィルタの判定（include:/exclude:/__ANY_TAG__/__NO_TAG__/__SELF_ONLY__）
+  recordMatchesTagFilter(r, tagVal) {
+    if (!tagVal) return true;
+    const notes = String(r?.notes || '');
+    if (tagVal === '__SELF_ONLY__') return !notes.includes('【Lic作成分】');
+    if (tagVal === '__ANY_TAG__') return /【[^】\r\n]+】/.test(notes);
+    if (tagVal === '__NO_TAG__') return !/【[^】\r\n]+】/.test(notes);
+    if (tagVal.startsWith('include:')) return notes.includes(tagVal.slice(8));
+    if (tagVal.startsWith('exclude:')) return !notes.includes(tagVal.slice(8));
+    return notes.includes(tagVal);
+  }
+
+  // タグ・区分フィルタの人間向けラベル生成
+  getTagFilterLabel(tagVal) {
+    if (!tagVal) return '';
+    if (tagVal === '__SELF_ONLY__') return '【Lic作成分】以外のみ';
+    if (tagVal === '__ANY_TAG__') return 'タグ付きすべて';
+    if (tagVal === '__NO_TAG__') return 'タグなしのみ';
+    if (tagVal.startsWith('include:')) return `${tagVal.slice(8)}のみ`;
+    if (tagVal.startsWith('exclude:')) return `${tagVal.slice(8)}以外のみ`;
+    return tagVal;
+  }
+
+  // タグ区分<select>の選択肢を動的生成（現在の選択値を保持）
+  populateTagFilterSelect(selectId, defaultLabel) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const prevVal = sel.value;
+    const info = this.getAvailableBracketTags();
+
+    const opts = [`<option value="">${this.escapeHtml(defaultLabel)}</option>`];
+    info.tags.forEach(({ tag, count }) => {
+      const otherCount = info.totalCount - count;
+      opts.push(`<option value="include:${this.escapeHtml(tag)}">🏷️ ${this.escapeHtml(tag)} のみ (${count}件)</option>`);
+      opts.push(`<option value="exclude:${this.escapeHtml(tag)}">📱 ${this.escapeHtml(tag)} 以外のみ (${otherCount}件)</option>`);
+    });
+    opts.push(`<option value="__ANY_TAG__">🏷️ タグ【】付きすべて (${info.anyTagCount}件)</option>`);
+    opts.push(`<option value="__NO_TAG__">✏️ タグなしのみ・直接入力 (${info.totalCount - info.anyTagCount}件)</option>`);
+
+    sel.innerHTML = opts.join('');
+    if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
+      sel.value = prevVal;
+    }
+  }
+
+  // 登録データからエリア・施設・階層・タグ区分のフィルタ選択肢を動的生成
   updateDynamicFilterOptions() {
     const populateSelect = (selectId, defaultLabel, values, sortFn) => {
       const sel = document.getElementById(selectId);
@@ -1821,6 +1940,12 @@ class HVACApp {
       this.records.map(r => r.floor),
       (a, b) => this.parseFloorOrder(a) - this.parseFloorOrder(b) || String(a).localeCompare(String(b), 'ja')
     );
+
+    this.populateTagFilterSelect('filter-tag-select', '🏷️ 区分・タグ: すべて');
+    this.populateTagFilterSelect('check-tag-select', 'すべて（区分で絞らない）');
+    this.populateTagFilterSelect('export-tag-filter-select', 'すべて / 元条件のまま');
+    this.populateTagFilterSelect('print-modal-tag-select', 'すべて（区分で絞らない）');
+    this.populateTagFilterSelect('report-tag-select', 'すべて（区分で絞らない）');
   }
 
   // 現在のフィルタ条件が有効かどうか
@@ -1833,6 +1958,7 @@ class HVACApp {
       'filter-floor-select',
       'filter-unit-type-select',
       'filter-equipment-select',
+      'filter-tag-select',
       'filter-photo-select',
       'filter-work-status-select'
     ];
@@ -1840,7 +1966,7 @@ class HVACApp {
   }
 
   // フィルタ＆並べ替え適用済みレコード配列を取得
-  getFilteredAndSortedRecords(ignoreFilter = false) {
+  getFilteredAndSortedRecords(ignoreFilter = false, options = {}) {
     let list = [...this.records];
 
     if (!ignoreFilter) {
@@ -1851,6 +1977,7 @@ class HVACApp {
       const filterFloor = document.getElementById('filter-floor-select')?.value || '';
       const filterUnitType = document.getElementById('filter-unit-type-select')?.value || '';
       const filterEquip = document.getElementById('filter-equipment-select')?.value || '';
+      const filterTag = options.ignoreTag ? '' : (document.getElementById('filter-tag-select')?.value || '');
       const filterPhoto = document.getElementById('filter-photo-select')?.value || '';
       const filterWorkStatus = document.getElementById('filter-work-status-select')?.value || '';
 
@@ -1862,6 +1989,8 @@ class HVACApp {
         if (filterArea && r.area !== filterArea) return false;
         if (filterFacility && r.facility !== filterFacility) return false;
         if (filterFloor && (r.floor || '') !== filterFloor) return false;
+
+        if (filterTag && !this.recordMatchesTagFilter(r, filterTag)) return false;
 
         if (filterUnitType) {
           const subs = r.pacSubtypes || {};
@@ -2447,45 +2576,92 @@ class HVACApp {
   }
 
   // ================= 9. スプレッドシート連携（5種のまとめ方シート出力・A4縦印刷対応） =================
-  getExportContextInfo(overrideSource = null) {
+  getExportContextInfo(overrideSource = null, extraOpts = {}) {
     const source = overrideSource || document.getElementById('export-filter-source')?.value || 'list';
+    const hasExplicitTag = Object.prototype.hasOwnProperty.call(extraOpts, 'tagFilter');
+    const hasExplicitKw = Object.prototype.hasOwnProperty.call(extraOpts, 'keywordFilter');
+    const selectedTag = hasExplicitTag
+      ? (extraOpts.tagFilter || '')
+      : (document.getElementById('export-tag-filter-select')?.value || '');
+    const selectedKw = (hasExplicitKw
+      ? (extraOpts.keywordFilter || '')
+      : (document.getElementById('export-keyword-filter')?.value || '')).trim();
+    const ignoreSourceTag = hasExplicitTag || !!selectedTag;
+
+    let baseRecords = [];
+    let filterUnitType = [];
+    let baseParts = [];
+    let inheritedTag = '';
+
     if (source === 'checklist') {
-      const records = this.getFilteredChecklistRecords();
+      baseRecords = this.getFilteredChecklistRecords({ ignoreTag: ignoreSourceTag });
       const mf = this.checkMultiFilters || { park: [], area: [], facility: [], floor: [], unitType: [], equipment: [] };
       const status = this.checkStatusFilter || 'all';
-      const parts = [];
-      if (status === 'pending') parts.push('未着手のみ');
-      else if (status === 'completed') parts.push('完了済みのみ');
-      if (mf.park.length > 0) parts.push(`パーク=${mf.park.join(', ')}`);
-      if (mf.area.length > 0) parts.push(`エリア=${mf.area.join(', ')}`);
-      if (mf.facility.length > 0) parts.push(`施設=${mf.facility.join(', ')}`);
-      if (mf.floor.length > 0) parts.push(`階層=${mf.floor.join(', ')}`);
+      if (status === 'pending') baseParts.push('未着手のみ');
+      else if (status === 'completed') baseParts.push('完了済みのみ');
+      if (mf.park.length > 0) baseParts.push(`パーク=${mf.park.join(', ')}`);
+      if (mf.area.length > 0) baseParts.push(`エリア=${mf.area.join(', ')}`);
+      if (mf.facility.length > 0) baseParts.push(`施設=${mf.facility.join(', ')}`);
+      if (mf.floor.length > 0) baseParts.push(`階層=${mf.floor.join(', ')}`);
       if (mf.unitType.length > 0) {
-        parts.push(`機種=${mf.unitType.map(u => this.getUnitTypeLabel(u)).join(', ')}`);
+        baseParts.push(`機種=${mf.unitType.map(u => this.getUnitTypeLabel(u)).join(', ')}`);
       }
-      if (mf.equipment.length > 0) parts.push(`機材=${mf.equipment.join(', ')}`);
-      return {
-        source,
-        records,
-        filterUnitType: mf.unitType,
-        conditionLabel: parts.length > 0 ? parts.join(' / ') : '作業チェック全件'
-      };
+      if (mf.equipment.length > 0) baseParts.push(`機材=${mf.equipment.join(', ')}`);
+      filterUnitType = mf.unitType;
+      if (!ignoreSourceTag) {
+        inheritedTag = document.getElementById('check-tag-select')?.value || '';
+      }
+      if (baseParts.length === 0 && !selectedTag && !inheritedTag && !selectedKw) {
+        baseParts.push('作業チェック全件');
+      }
+    } else if (source === 'all') {
+      baseRecords = this.getFilteredAndSortedRecords(true);
+      if (!selectedTag && !selectedKw) {
+        baseParts.push('登録データ全件');
+      }
+    } else {
+      // デフォルト: list (階層リストタブの条件)
+      const unitSel = document.getElementById('filter-unit-type-select')?.value || '';
+      baseRecords = this.getFilteredAndSortedRecords(false, { ignoreTag: ignoreSourceTag });
+      filterUnitType = unitSel ? [unitSel] : [];
+      if (!ignoreSourceTag) {
+        inheritedTag = document.getElementById('filter-tag-select')?.value || '';
+      }
+      if (this.hasActiveFilters() && !ignoreSourceTag) {
+        baseParts.push('階層リスト絞込中');
+      } else if (ignoreSourceTag) {
+        // タグ以外のリスト絞込が有効な場合のみラベル追記
+        const listSearch = (document.getElementById('list-search-input')?.value || '').trim();
+        const otherIds = ['filter-park-select', 'filter-area-select', 'filter-facility-select', 'filter-floor-select', 'filter-unit-type-select', 'filter-equipment-select', 'filter-photo-select', 'filter-work-status-select'];
+        if (listSearch || otherIds.some(id => !!(document.getElementById(id)?.value))) {
+          baseParts.push('階層リスト絞込中');
+        }
+      } else if (!selectedTag && !selectedKw) {
+        baseParts.push('全件対象');
+      }
     }
-    if (source === 'all') {
-      return {
-        source,
-        records: this.getFilteredAndSortedRecords(true),
-        filterUnitType: [],
-        conditionLabel: '登録データ全件'
-      };
+
+    let records = baseRecords;
+    if (selectedTag) {
+      records = records.filter(r => this.recordMatchesTagFilter(r, selectedTag));
     }
-    // デフォルト: list (階層リストタブの条件)
-    const unitSel = document.getElementById('filter-unit-type-select')?.value || '';
+    if (selectedKw) {
+      records = records.filter(r => this.matchesSearchQuery(this.buildRecordSearchText(r), selectedKw));
+    }
+
+    const effectiveTag = selectedTag || inheritedTag;
+    const tagLabel = this.getTagFilterLabel(effectiveTag);
+    if (tagLabel) baseParts.push(tagLabel);
+    if (selectedKw) baseParts.push(`絞込=${selectedKw}`);
+
     return {
-      source: 'list',
-      records: this.getFilteredAndSortedRecords(false),
-      filterUnitType: unitSel ? [unitSel] : [],
-      conditionLabel: this.hasActiveFilters() ? '階層リスト絞込中' : '全件対象'
+      source,
+      records,
+      filterUnitType,
+      effectiveTag,
+      keywordFilter: selectedKw,
+      hasCustomExportFilter: !!selectedTag || !!selectedKw,
+      conditionLabel: baseParts.length > 0 ? baseParts.join(' / ') : '全件対象'
     };
   }
 
@@ -2787,11 +2963,14 @@ class HVACApp {
     const targetRecords = ctx.records;
 
     if (filterBadge) {
+      const tagBadgeTxt = ctx.effectiveTag ? ` [${this.getTagFilterLabel(ctx.effectiveTag)}]` : '';
+      const kwBadgeTxt = ctx.keywordFilter ? ` (🔎 ${ctx.keywordFilter})` : '';
       if (ctx.source === 'checklist') {
-        filterBadge.textContent = `✅ 作業チェック連動 (${targetRecords.length}/${this.records.length}室)`;
+        filterBadge.textContent = `✅ 作業チェック連動${tagBadgeTxt}${kwBadgeTxt} (${targetRecords.length}/${this.records.length}室)`;
         filterBadge.className = 'badge badge-success';
-      } else if (ctx.source === 'list' && this.hasActiveFilters()) {
-        filterBadge.textContent = `🔍 階層リスト絞込中 (${targetRecords.length}/${this.records.length}室)`;
+      } else if ((ctx.source === 'list' && this.hasActiveFilters()) || ctx.hasCustomExportFilter) {
+        const prefix = (ctx.source === 'list' && this.hasActiveFilters()) ? '🔍 階層リスト絞込' : '🏷️ 出力絞込';
+        filterBadge.textContent = `${prefix}${tagBadgeTxt}${kwBadgeTxt} (${targetRecords.length}/${this.records.length}室)`;
         filterBadge.className = 'badge badge-success';
       } else {
         filterBadge.textContent = `全件対象 (${targetRecords.length}室)`;
@@ -2966,14 +3145,18 @@ class HVACApp {
   }
 
   // ================= A4縦 紙ベース作業チェックリスト プレビュー＆印刷 =================
-  openChecklistPrintPreview(defaultSource = null, defaultCheckMode = null) {
+  openChecklistPrintPreview(defaultSource = null, defaultCheckMode = null, defaultTag = null, defaultKeyword = null) {
     const modal = document.getElementById('checklist-print-modal');
     const srcSel = document.getElementById('print-modal-source-select');
     const chkSel = document.getElementById('print-modal-check-select');
+    const tagSel = document.getElementById('print-modal-tag-select');
+    const kwInp = document.getElementById('print-modal-keyword-input');
     if (!modal) return;
 
     if (srcSel && defaultSource) srcSel.value = defaultSource;
     if (chkSel && defaultCheckMode) chkSel.value = defaultCheckMode;
+    if (tagSel && defaultTag !== null) tagSel.value = defaultTag;
+    if (kwInp && defaultKeyword !== null) kwInp.value = defaultKeyword;
 
     this.renderChecklistPrintPreview();
     modal.classList.remove('hidden');
@@ -2983,8 +3166,8 @@ class HVACApp {
     document.getElementById('checklist-print-modal')?.classList.add('hidden');
   }
 
-  buildChecklistPrintHtml(sourceType, checkMarkMode) {
-    const ctx = this.getExportContextInfo(sourceType);
+  buildChecklistPrintHtml(sourceType, checkMarkMode, extraOpts = {}) {
+    const ctx = this.getExportContextInfo(sourceType, extraOpts);
     const expRows = this.getExpandedRows(ctx.records, ctx.filterUnitType);
 
     const now = new Date();
@@ -3131,7 +3314,9 @@ class HVACApp {
   renderChecklistPrintPreview() {
     const src = document.getElementById('print-modal-source-select')?.value || 'checklist';
     const chkMode = document.getElementById('print-modal-check-select')?.value || 'blank';
-    const html = this.buildChecklistPrintHtml(src, chkMode);
+    const tagFilter = document.getElementById('print-modal-tag-select')?.value || '';
+    const keywordFilter = document.getElementById('print-modal-keyword-input')?.value || '';
+    const html = this.buildChecklistPrintHtml(src, chkMode, { tagFilter, keywordFilter });
 
     const previewEl = document.getElementById('checklist-print-preview-sheet');
     if (previewEl) previewEl.innerHTML = html;
@@ -3904,6 +4089,15 @@ class HVACApp {
     const chipsBar = document.getElementById('check-active-filter-chips');
     if (!chipsBar) return;
     const allChips = [];
+    const checkTagVal = document.getElementById('check-tag-select')?.value || '';
+    if (checkTagVal) {
+      allChips.push(`
+        <button type="button" class="active-filter-chip" title="タップで解除" onclick="app.removeCheckMultiFilterChip('__tag__', '')">
+          <span>🏷️ ${this.escapeHtml(this.getTagFilterLabel(checkTagVal))}</span>
+          <span class="afc-close">✕</span>
+        </button>
+      `);
+    }
     configs.forEach(c => {
       (mf[c.key] || []).forEach(val => {
         let disp = c.key === 'unitType' ? this.getUnitTypeLabel(val) : val;
@@ -3927,6 +4121,14 @@ class HVACApp {
   }
 
   removeCheckMultiFilterChip(key, value) {
+    if (key === '__tag__') {
+      const sel = document.getElementById('check-tag-select');
+      if (sel) sel.value = '';
+      this.renderCheckFilterButtonsAndChips();
+      this.renderChecklistView();
+      this.renderSpreadsheetPreview();
+      return;
+    }
     if (!this.checkMultiFilters || !this.checkMultiFilters[key]) return;
     this.checkMultiFilters[key] = this.checkMultiFilters[key].filter(v => v !== value);
     this.renderCheckFilterButtonsAndChips();
@@ -4058,25 +4260,14 @@ class HVACApp {
     }
 
     if (key === 'equipment') {
-      const presets = ['9尺', '8尺', '7尺', '6尺', '4尺', 'フィルター', 'バックステージ', 'オンステージ', '【Lic作成分】', '__SELF_ONLY__'];
+      const presets = ['9尺', '8尺', '7尺', '6尺', '4尺', 'フィルター', 'バックステージ', 'オンステージ'];
       return presets.map(kw => {
         let label = kw;
-        let sub = '部分一致キーワード';
-        let count = 0;
+        const sub = '部分一致キーワード';
         if (kw === '9尺' || kw === '8尺' || kw === '7尺' || kw === '6尺' || kw === '4尺') {
           label = `${kw}脚立`;
-          count = recs.filter(r => `${r.equipment || ''} ${r.access || ''} ${r.notes || ''}`.includes(kw)).length;
-        } else if (kw === '__SELF_ONLY__') {
-          label = '📱 直接作成データのみ (Lic除外)';
-          sub = '作成元フィルタ';
-          count = recs.filter(r => !(r.notes || '').includes('【Lic作成分】')).length;
-        } else if (kw === '【Lic作成分】') {
-          label = '🏷️ 【Lic作成分】のみ';
-          sub = '外部CSV取込データ';
-          count = recs.filter(r => (r.notes || '').includes('【Lic作成分】')).length;
-        } else {
-          count = recs.filter(r => `${r.equipment || ''} ${r.access || ''} ${r.notes || ''}`.includes(kw)).length;
         }
+        const count = recs.filter(r => `${r.equipment || ''} ${r.access || ''} ${r.notes || ''}`.includes(kw)).length;
         return { value: kw, label, sub, count };
       });
     }
@@ -4162,17 +4353,21 @@ class HVACApp {
     this.renderChecklistView();
   }
 
-  // 作業チェック用フィルタ＆ソート済みレコード配列取得（複数選択 OR 条件対応）
-  getFilteredChecklistRecords() {
+  // 作業チェック用フィルタ＆ソート済みレコード配列取得（複数選択 OR 条件＋区分・タグ AND 条件対応）
+  getFilteredChecklistRecords(options = {}) {
     let list = [...this.records];
 
     const statusFilter = this.checkStatusFilter; // 'all' | 'pending' | 'completed'
     const searchInputVal = document.getElementById('check-search-input')?.value || '';
+    const checkTag = options.ignoreTag ? '' : (document.getElementById('check-tag-select')?.value || '');
     const mf = this.checkMultiFilters || { park: [], area: [], facility: [], floor: [], unitType: [], equipment: [] };
     const filterUnitTypes = mf.unitType || [];
 
     list = list.filter(r => {
       if (!r) return false;
+
+      // 作成元・タグ区分（単独AND条件で「〇〇のみ / 〇〇以外のみ」を確実に切り分け）
+      if (checkTag && !this.recordMatchesTagFilter(r, checkTag)) return false;
 
       // パーク・エリア・施設・階層（カテゴリ内は複数選択OR一致、カテゴリ間はAND）
       if (mf.park.length > 0 && !mf.park.includes(r.park)) return false;
@@ -4647,7 +4842,17 @@ class HVACApp {
       return;
     }
 
-    container.innerHTML = this.records.map(r => {
+    const reportSrc = document.getElementById('report-filter-source')?.value || 'all';
+    const reportTag = document.getElementById('report-tag-select')?.value || '';
+    const ctx = this.getExportContextInfo(reportSrc, { tagFilter: reportTag, keywordFilter: '' });
+    const targetRecords = ctx.records;
+
+    if (targetRecords.length === 0) {
+      container.innerHTML = '<div class="empty-state"><h3>該当するデータがありません</h3><p class="text-muted">対象データや区分・タグの条件を変更してください。</p></div>';
+      return;
+    }
+
+    container.innerHTML = targetRecords.map(r => {
       const p = this.normalizePhotos(r);
       const pac = r.pacCount || 0;
       const hex = r.hexCount || 0;

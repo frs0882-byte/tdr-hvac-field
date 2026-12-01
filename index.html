@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-6.png?v=8">
   <link rel="apple-touch-icon-precomposed" href="apple-touch-icon-6.png?v=8">
   <title>TDR空調設備 現場リスト管理</title>
-  <link rel="stylesheet" href="styles.css?v=30">
+  <link rel="stylesheet" href="styles.css?v=31">
   <!-- SheetJS (Excel出力用 CDN & フォールバック) -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
 </head>
@@ -551,7 +551,7 @@
         <div class="list-controls card">
           <div class="search-box">
             <span class="search-icon">🔍</span>
-            <input type="text" id="list-search-input" class="form-input" placeholder="フリーワード検索 (施設、部屋、階層、脚立、アクセス、機番、備考)">
+            <input type="text" id="list-search-input" class="form-input" placeholder="フリーワード検索 (施設、部屋、階層、メモ等 / -単語 で除外可)">
             <button type="button" id="clear-search-btn" class="btn-clear hidden">✕</button>
           </div>
 
@@ -601,8 +601,11 @@
               <option value="フィルター">フィルター</option>
               <option value="バックステージ">バックステージ</option>
               <option value="オンステージ">オンステージ</option>
-              <option value="【Lic作成分】">🏷️ 【Lic作成分】のみ</option>
-              <option value="__SELF_ONLY__">📱 直接作成データのみ (Lic除外)</option>
+            </select>
+            <select id="filter-tag-select" class="form-select select-sm">
+              <option value="">🏷️ 区分・タグ: すべて</option>
+              <option value="include:【Lic作成分】">🏷️ 【Lic作成分】のみ</option>
+              <option value="exclude:【Lic作成分】">📱 【Lic作成分】以外のみ</option>
             </select>
             <select id="filter-photo-select" class="form-select select-sm">
               <option value="">📷 写真: すべて</option>
@@ -731,8 +734,18 @@
           <!-- 検索バー -->
           <div class="search-box">
             <span class="search-icon">🔍</span>
-            <input type="text" id="check-search-input" class="form-input search-input" placeholder="部屋名・施設・メモで部分一致検索..." autocomplete="off">
+            <input type="text" id="check-search-input" class="form-input search-input" placeholder="部屋名・施設・メモ検索 (-単語 で除外も可)..." autocomplete="off">
             <button type="button" id="check-clear-search-btn" class="clear-search-btn hidden">✕</button>
+          </div>
+
+          <!-- 作成元・タグ区分フィルタ（単独AND条件でLic作成分／それ以外をワンタップ切替） -->
+          <div class="check-tag-filter-row mt-2">
+            <label class="check-tag-label" for="check-tag-select">🏷️ 区分・タグ:</label>
+            <select id="check-tag-select" class="form-select select-sm">
+              <option value="">すべて（区分で絞らない）</option>
+              <option value="include:【Lic作成分】">🏷️ 【Lic作成分】のみ</option>
+              <option value="exclude:【Lic作成分】">📱 【Lic作成分】以外のみ</option>
+            </select>
           </div>
 
           <!-- 複数選択対応フィルタボタン群 (タップで複数選択パネルを開く) -->
@@ -839,6 +852,21 @@
                   <option value="all">絞り込みなし（全データ対象）</option>
                 </select>
                 <span id="export-active-filter-badge" class="badge">全件対象</span>
+              </div>
+              <div class="export-option-row mt-2">
+                <label class="export-opt-label" for="export-tag-filter-select">🏷️ 区分・タグ:</label>
+                <select id="export-tag-filter-select" class="form-select select-sm">
+                  <option value="">すべて / 元条件のまま</option>
+                  <option value="include:【Lic作成分】">🏷️ 【Lic作成分】のみ</option>
+                  <option value="exclude:【Lic作成分】">📱 【Lic作成分】以外のみ</option>
+                </select>
+              </div>
+              <div class="export-option-row mt-2">
+                <label class="export-opt-label" for="export-keyword-filter">🔎 絞込 / 除外:</label>
+                <div class="export-keyword-wrap">
+                  <input type="text" id="export-keyword-filter" class="form-input select-sm" placeholder="例: 9尺 -バックステージ (スペースAND / -単語で除外)" autocomplete="off">
+                  <button type="button" id="clear-export-keyword-btn" class="btn-clear hidden" title="クリア">✕</button>
+                </div>
               </div>
               <div class="export-option-row mt-2" id="export-check-mark-option-row">
                 <label class="export-opt-label" for="export-check-mark-mode">☑️ チェック欄(□):</label>
@@ -960,6 +988,24 @@
           <p class="section-desc">
             階層パス、アクセス方法、必要な脚立、入口写真がセットになった作業台帳です。ブラウザの「印刷」からPDFとして保存できます。
           </p>
+          <div class="export-options-panel mt-2 mb-2">
+            <div class="export-option-row">
+              <label class="export-opt-label" for="report-filter-source">🔍 対象データ:</label>
+              <select id="report-filter-source" class="form-select select-sm">
+                <option value="all">📋 登録データ全件</option>
+                <option value="list">🔍 「階層リスト」タブの絞込条件</option>
+                <option value="checklist">✅ 「作業チェック」タブの絞込条件</option>
+              </select>
+            </div>
+            <div class="export-option-row mt-2">
+              <label class="export-opt-label" for="report-tag-select">🏷️ 区分・タグ:</label>
+              <select id="report-tag-select" class="form-select select-sm">
+                <option value="">すべて（区分で絞らない）</option>
+                <option value="include:【Lic作成分】">🏷️ 【Lic作成分】のみ</option>
+                <option value="exclude:【Lic作成分】">📱 【Lic作成分】以外のみ</option>
+              </select>
+            </div>
+          </div>
           <button type="button" id="print-report-btn" class="btn btn-primary btn-lg mt-2">
             🖨️ このカルテを印刷 / PDF保存する
           </button>
@@ -1047,6 +1093,18 @@
               <option value="list">🔍 階層リストの絞込条件</option>
               <option value="all">📋 登録データ全件</option>
             </select>
+          </div>
+          <div class="print-ctrl-row mt-2">
+            <label class="print-ctrl-label" for="print-modal-tag-select">区分・タグ:</label>
+            <select id="print-modal-tag-select" class="form-select select-sm">
+              <option value="">すべて（区分で絞らない）</option>
+              <option value="include:【Lic作成分】">🏷️ 【Lic作成分】のみ</option>
+              <option value="exclude:【Lic作成分】">📱 【Lic作成分】以外のみ</option>
+            </select>
+          </div>
+          <div class="print-ctrl-row mt-2">
+            <label class="print-ctrl-label" for="print-modal-keyword-input">絞込/除外:</label>
+            <input type="text" id="print-modal-keyword-input" class="form-input select-sm" placeholder="任意キーワード / -単語 で除外 (空欄で全対象)" autocomplete="off">
           </div>
           <div class="print-ctrl-row mt-2">
             <label class="print-ctrl-label" for="print-modal-check-select">チェック欄:</label>
@@ -1164,13 +1222,13 @@
   <!-- QRコード生成ライブラリ (完全オフライン対応) -->
   <script src="qrcode.min.js"></script>
   <!-- マスターデータとアプリケーションスクリプト -->
-  <script src="master-data.js?v=30"></script>
-  <script src="app.js?v=30"></script>
+  <script src="master-data.js?v=31"></script>
+  <script src="app.js?v=31"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         try {
-          const reg = await navigator.serviceWorker.register('./service-worker.js?v=30', { updateViaCache: 'none' });
+          const reg = await navigator.serviceWorker.register('./service-worker.js?v=31', { updateViaCache: 'none' });
           if (reg && reg.update) reg.update();
         } catch (err) {
           console.warn('SW registration failed:', err);
