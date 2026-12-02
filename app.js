@@ -3287,7 +3287,7 @@ class HVACApp {
       currentGroup.endNo = r.no;
     });
 
-    // 1. 先頭目次ページHTML（ファイリング・会議精査用）
+    // 1. 先頭目次ページHTML（施設数に応じて1列/2列/3列を自動切替し、極力1ページに収める）
     let tocHtml = '';
     if (includeToc) {
       const effTag = ctx.effectiveTag || '';
@@ -3303,91 +3303,149 @@ class HVACApp {
         divBadgeText = `🏷️ 区分: ${this.getTagFilterLabel(effTag)}`;
       }
 
-      let lastTocAreaKey = null;
-      const tocRowsHtml = facGroups.map(g => {
-        const facNoStr = String(g.index).padStart(2, '0');
-        const areaKey = `${g.park}||${g.area}`;
-        let areaRowHtml = '';
-        if (areaKey !== lastTocAreaKey) {
-          lastTocAreaKey = areaKey;
-          areaRowHtml = `
-            <tr class="a4-toc-area-row">
-              <td colspan="7">[${this.escapeHtml(g.park)}] ${this.escapeHtml(g.area || 'エリア未設定')}</td>
+      const facCount = facGroups.length;
+      const tocCols = facCount > 70 ? 3 : (facCount > 22 ? 2 : 1);
+
+      if (tocCols === 1) {
+        let lastTocAreaKey = null;
+        const tocRowsHtml = facGroups.map(g => {
+          const facNoStr = String(g.index).padStart(2, '0');
+          const areaKey = `${g.park}||${g.area}`;
+          let areaRowHtml = '';
+          if (areaKey !== lastTocAreaKey) {
+            lastTocAreaKey = areaKey;
+            areaRowHtml = `
+              <tr class="a4-toc-area-row">
+                <td colspan="7">[${this.escapeHtml(g.park)}] ${this.escapeHtml(g.area || 'エリア未設定')}</td>
+              </tr>
+            `;
+          }
+          const noRangeStr = g.startNo === g.endNo ? `No.${g.startNo}` : `No.${g.startNo} 〜 ${g.endNo}`;
+          return `
+            ${areaRowHtml}
+            <tr>
+              <td class="a4-toc-fac-no">${facNoStr}</td>
+              <td class="a4-toc-fac-name">${this.escapeHtml(g.facility)}</td>
+              <td class="a4-toc-num">${g.rooms.size}室</td>
+              <td class="a4-toc-num">${g.equipEntries}件</td>
+              <td class="a4-toc-num">${g.units}台</td>
+              <td class="a4-toc-range">${noRangeStr}</td>
+              <td class="a4-toc-check">□</td>
             </tr>
           `;
-        }
-        const noRangeStr = g.startNo === g.endNo ? `No.${g.startNo}` : `No.${g.startNo} 〜 ${g.endNo}`;
-        return `
-          ${areaRowHtml}
-          <tr>
-            <td class="a4-toc-fac-no">${facNoStr}</td>
-            <td class="a4-toc-fac-name">${this.escapeHtml(g.facility)}</td>
-            <td class="a4-toc-num">${g.rooms.size}室</td>
-            <td class="a4-toc-num">${g.equipEntries}件</td>
-            <td class="a4-toc-num">${g.units}台</td>
-            <td class="a4-toc-range">${noRangeStr}</td>
-            <td class="a4-toc-check">□</td>
-          </tr>
-        `;
-      }).join('');
+        }).join('');
 
-      tocHtml = `
-        <div class="a4-toc-page">
-          <div class="a4-toc-header">
-            <div>
-              <h2 class="a4-toc-title">TDR 空調設備 現場リスト【目次】</h2>
-              <div class="a4-toc-div-badge ${divBadgeClass}">${this.escapeHtml(divBadgeText)}</div>
-              <div class="a4-toc-submeta">
-                抽出条件: ${this.escapeHtml(ctx.conditionLabel)}　／　体裁: ${density === 'room_compact' ? '1部屋1行・省ページ' : '機器別展開'}　／　出力日: ${dateStr}
+        tocHtml = `
+          <div class="a4-toc-page">
+            <div class="a4-toc-header">
+              <div>
+                <h2 class="a4-toc-title">TDR 空調設備 現場リスト【目次】</h2>
+                <div class="a4-toc-div-badge ${divBadgeClass}">${this.escapeHtml(divBadgeText)}</div>
+                <div class="a4-toc-submeta">
+                  抽出条件: ${this.escapeHtml(ctx.conditionLabel)}　／　体裁: ${density === 'room_compact' ? '1部屋1行・省ページ' : '機器別展開'}　／　出力日: ${dateStr}
+                </div>
+              </div>
+              <table class="a4-sign-box">
+                <tr><th>会議/確認日</th><th>担当班 / 確認者</th><th>総ページ</th></tr>
+                <tr><td>　/　/</td><td></td><td>全　　P</td></tr>
+              </table>
+            </div>
+
+            <div class="a4-toc-kpi-grid">
+              <div class="a4-toc-kpi-card">
+                <span class="a4-toc-kpi-label">対象施設</span>
+                <span class="a4-toc-kpi-val">${facGroups.length}ヶ所</span>
+              </div>
+              <div class="a4-toc-kpi-card">
+                <span class="a4-toc-kpi-label">対象部屋</span>
+                <span class="a4-toc-kpi-val">${roomSet.size}室</span>
+              </div>
+              <div class="a4-toc-kpi-card">
+                <span class="a4-toc-kpi-label">機器種別枠</span>
+                <span class="a4-toc-kpi-val">${expRows.length}件</span>
+              </div>
+              <div class="a4-toc-kpi-card">
+                <span class="a4-toc-kpi-label">空調機総数</span>
+                <span class="a4-toc-kpi-val">${totalUnits}台</span>
               </div>
             </div>
-            <table class="a4-sign-box">
-              <tr><th>会議/確認日</th><th>担当班 / 確認者</th><th>総ページ</th></tr>
-              <tr><td>　/　/</td><td></td><td>全　　P</td></tr>
+
+            <div class="a4-toc-guide">
+              💡 <strong>ファイリング仕様（左17mmパンチ穴余白付）:</strong> 左端の <strong>[01][02]...</strong> は本編の施設見出しと連動しています。全ページ下部にページ番号が入ります（施設跨ぎ時は次頁先頭に施設名を自動再表示）。
+            </div>
+
+            <table class="a4-toc-table">
+              <thead>
+                <tr>
+                  <th style="width:44px; text-align:center;">施設No</th>
+                  <th>施設 / アトラクション名</th>
+                  <th style="width:50px; text-align:right;">部屋数</th>
+                  <th style="width:50px; text-align:right;">機種枠</th>
+                  <th style="width:54px; text-align:right;">総台数</th>
+                  <th style="width:92px; text-align:center;">本編 No.範囲</th>
+                  <th style="width:42px; text-align:center;">精査</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${tocRowsHtml}
+              </tbody>
             </table>
           </div>
+        `;
+      } else {
+        // 2列または3列の超省スペース1ページ収容目次
+        let lastTocAreaKey = null;
+        const colItemsHtml = facGroups.map(g => {
+          const facNoStr = String(g.index).padStart(2, '0');
+          const areaKey = `${g.park}||${g.area}`;
+          let areaHdHtml = '';
+          if (areaKey !== lastTocAreaKey) {
+            lastTocAreaKey = areaKey;
+            areaHdHtml = `<div class="a4-toc-col-area">[${this.escapeHtml(g.park)}] ${this.escapeHtml(g.area || '未設定')}</div>`;
+          }
+          const noRangeShort = g.startNo === g.endNo ? `${g.startNo}` : `${g.startNo}-${g.endNo}`;
+          const statText = tocCols === 3 ? `${g.rooms.size}室` : `${g.rooms.size}室/${g.units}台`;
+          return `
+            ${areaHdHtml}
+            <div class="a4-toc-col-item">
+              <span class="a4-toc-col-no">${facNoStr}</span>
+              <span class="a4-toc-col-name">${this.escapeHtml(g.facility)}</span>
+              <span class="a4-toc-col-stat">${statText}</span>
+              <span class="a4-toc-col-rng">${noRangeShort}</span>
+            </div>
+          `;
+        }).join('');
 
-          <div class="a4-toc-kpi-grid">
-            <div class="a4-toc-kpi-card">
-              <span class="a4-toc-kpi-label">対象施設</span>
-              <span class="a4-toc-kpi-val">${facGroups.length}ヶ所</span>
+        tocHtml = `
+          <div class="a4-toc-page">
+            <div class="a4-toc-header is-compact">
+              <div>
+                <h2 class="a4-toc-title">TDR 空調設備 現場リスト【目次】</h2>
+                <div class="a4-toc-div-badge ${divBadgeClass}">${this.escapeHtml(divBadgeText)}</div>
+                <div class="a4-toc-submeta">
+                  条件: ${this.escapeHtml(ctx.conditionLabel)} ／ 左番号[01]〜＝本編見出し番号・右端数字＝本編No.範囲（左17mm綴じ余白） ／ 出力日: ${dateStr}
+                </div>
+              </div>
+              <table class="a4-sign-box">
+                <tr><th>確認日</th><th>担当</th><th>総頁</th></tr>
+                <tr><td> / /</td><td></td><td>全　P</td></tr>
+              </table>
             </div>
-            <div class="a4-toc-kpi-card">
-              <span class="a4-toc-kpi-label">対象部屋</span>
-              <span class="a4-toc-kpi-val">${roomSet.size}室</span>
+
+            <div class="a4-toc-kpi-strip">
+              <span>施設: <strong>${facGroups.length}ヶ所</strong></span>
+              <span>部屋: <strong>${roomSet.size}室</strong></span>
+              <span>機種枠: <strong>${expRows.length}件</strong></span>
+              <span>空調機総数: <strong>${totalUnits}台</strong></span>
+              <span>体裁: <strong>${tocCols}列コンパクト索引</strong></span>
             </div>
-            <div class="a4-toc-kpi-card">
-              <span class="a4-toc-kpi-label">機器種別枠</span>
-              <span class="a4-toc-kpi-val">${expRows.length}件</span>
-            </div>
-            <div class="a4-toc-kpi-card">
-              <span class="a4-toc-kpi-label">空調機総数</span>
-              <span class="a4-toc-kpi-val">${totalUnits}台</span>
+
+            <div class="a4-toc-columns cols-${tocCols}">
+              ${colItemsHtml}
             </div>
           </div>
-
-          <div class="a4-toc-guide">
-            💡 <strong>ファイリング仕様（左17mmパンチ穴余白付）:</strong> 左端の <strong>[01][02]...</strong> は本編の施設見出しと連動しています。全ページ下部にページ番号が入ります（施設跨ぎ時は次頁先頭に施設名を自動再表示）。
-          </div>
-
-          <table class="a4-toc-table">
-            <thead>
-              <tr>
-                <th style="width:44px; text-align:center;">施設No</th>
-                <th>施設 / アトラクション名</th>
-                <th style="width:50px; text-align:right;">部屋数</th>
-                <th style="width:50px; text-align:right;">機種枠</th>
-                <th style="width:54px; text-align:right;">総台数</th>
-                <th style="width:92px; text-align:center;">本編 No.範囲</th>
-                <th style="width:42px; text-align:center;">精査</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${tocRowsHtml}
-            </tbody>
-          </table>
-        </div>
-      `;
+        `;
+      }
     }
 
     // 2. 施設ごとの独立テーブル群（各テーブルのtheadに施設バナーを入れ、ページ跨ぎ時も次頁先頭に自動再表示）

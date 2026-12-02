@@ -3228,6 +3228,152 @@ body {
   font-size: 11pt;
 }
 
+/* 施設数が多い場合の1ページ収容向け・省スペースヘッダー & マルチカラム目次 */
+.a4-toc-header.is-compact {
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+  border-bottom-width: 1.8px;
+}
+
+.a4-toc-header.is-compact .a4-toc-title {
+  font-size: 12pt;
+  margin-bottom: 2px;
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.a4-toc-header.is-compact .a4-toc-div-badge {
+  font-size: 7.8pt;
+  padding: 1.5px 7px;
+  margin-bottom: 0;
+  vertical-align: middle;
+}
+
+.a4-toc-header.is-compact .a4-toc-submeta {
+  font-size: 7pt;
+  margin-top: 2px;
+}
+
+.a4-toc-kpi-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  padding: 3px 8px;
+  margin-bottom: 5px;
+  font-size: 7.3pt;
+  color: #1e293b;
+}
+
+.a4-toc-kpi-strip strong {
+  color: #0369a1;
+  font-weight: 800;
+}
+
+.a4-toc-columns {
+  column-fill: balance;
+  width: 100%;
+}
+
+.a4-toc-columns.cols-2 {
+  column-count: 2;
+  column-gap: 8px;
+}
+
+.a4-toc-columns.cols-3 {
+  column-count: 3;
+  column-gap: 6px;
+}
+
+.a4-toc-col-area {
+  background: #e2e8f0;
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 6.5pt;
+  line-height: 1.2;
+  padding: 1.5px 4px;
+  border-top: 1px solid #475569;
+  border-bottom: 1px solid #94a3b8;
+  margin-top: 2px;
+  break-after: avoid;
+  page-break-after: avoid;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.a4-toc-columns.cols-3 .a4-toc-col-area {
+  font-size: 5.9pt;
+  padding: 1px 3px;
+}
+
+.a4-toc-col-item {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-bottom: 0.6px solid #cbd5e1;
+  border-left: 0.6px solid #cbd5e1;
+  border-right: 0.6px solid #cbd5e1;
+  padding: 1.5px 3.5px;
+  font-size: 6.6pt;
+  line-height: 1.18;
+  color: #0f172a;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.a4-toc-columns.cols-3 .a4-toc-col-item {
+  padding: 1px 2.5px;
+  font-size: 5.7pt;
+  line-height: 1.12;
+  gap: 2px;
+}
+
+.a4-toc-col-item:nth-child(even) {
+  background: #f8fafc;
+}
+
+.a4-toc-col-no {
+  flex-shrink: 0;
+  min-width: 17px;
+  text-align: center;
+  font-weight: 900;
+  color: #0369a1;
+  background: #e0f2fe;
+  border-radius: 2px;
+  padding: 0 2px;
+  font-family: monospace;
+}
+
+.a4-toc-col-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.a4-toc-col-stat {
+  flex-shrink: 0;
+  color: #475569;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+.a4-toc-col-rng {
+  flex-shrink: 0;
+  font-family: monospace;
+  font-weight: 700;
+  color: #0f172a;
+  font-size: 0.92em;
+  white-space: nowrap;
+}
+
 .a4-fac-banner {
   display: flex;
   align-items: center;
