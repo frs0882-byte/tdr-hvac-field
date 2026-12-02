@@ -3390,6 +3390,19 @@ class HVACApp {
                 ${tocRowsHtml}
               </tbody>
             </table>
+
+            <div class="a4-toc-memo-box">
+              <div class="a4-toc-memo-inner">
+                <div class="a4-toc-memo-title">
+                  <span>📝 会議・精査メモ / 引き継ぎ事項</span>
+                  <small>重複整理や部屋名修正のメモにお使いください</small>
+                </div>
+                <div class="a4-toc-memo-line"></div>
+                <div class="a4-toc-memo-line"></div>
+                <div class="a4-toc-memo-line"></div>
+                <div class="a4-toc-memo-line"></div>
+              </div>
+            </div>
           </div>
         `;
       } else {
@@ -3437,11 +3450,23 @@ class HVACApp {
               <span>部屋: <strong>${roomSet.size}室</strong></span>
               <span>機種枠: <strong>${expRows.length}件</strong></span>
               <span>空調機総数: <strong>${totalUnits}台</strong></span>
-              <span>体裁: <strong>${tocCols}列コンパクト索引</strong></span>
+              <span>体裁: <strong>${tocCols}列索引</strong></span>
             </div>
 
             <div class="a4-toc-columns cols-${tocCols}">
               ${colItemsHtml}
+            </div>
+
+            <div class="a4-toc-memo-box">
+              <div class="a4-toc-memo-inner">
+                <div class="a4-toc-memo-title">
+                  <span>📝 会議・精査メモ / 引き継ぎ事項</span>
+                  <small>重複箇所の整理メモ・変更指示などの記入欄</small>
+                </div>
+                <div class="a4-toc-memo-line"></div>
+                <div class="a4-toc-memo-line"></div>
+                <div class="a4-toc-memo-line"></div>
+              </div>
             </div>
           </div>
         `;

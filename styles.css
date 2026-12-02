@@ -3061,12 +3061,15 @@ body {
   margin-bottom: 14px;
   padding-bottom: 12px;
   border-bottom: 2.5px dashed #94a3b8;
+  display: flex;
+  flex-direction: column;
 }
 
 @media print {
   .a4-toc-page {
     break-after: page;
     page-break-after: always;
+    min-height: 264mm;
     margin-bottom: 0 !important;
     padding-bottom: 0 !important;
     border-bottom: none !important;
@@ -3228,30 +3231,30 @@ body {
   font-size: 11pt;
 }
 
-/* 施設数が多い場合の1ページ収容向け・省スペースヘッダー & マルチカラム目次 */
+/* 施設数が多い場合の1ページ収容向け・バランス設計ヘッダー & マルチカラム目次 */
 .a4-toc-header.is-compact {
-  padding-bottom: 4px;
-  margin-bottom: 5px;
-  border-bottom-width: 1.8px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom-width: 2px;
 }
 
 .a4-toc-header.is-compact .a4-toc-title {
-  font-size: 12pt;
+  font-size: 13.5pt;
   margin-bottom: 2px;
   display: inline-block;
   margin-right: 8px;
 }
 
 .a4-toc-header.is-compact .a4-toc-div-badge {
-  font-size: 7.8pt;
-  padding: 1.5px 7px;
+  font-size: 8.5pt;
+  padding: 2px 8px;
   margin-bottom: 0;
   vertical-align: middle;
 }
 
 .a4-toc-header.is-compact .a4-toc-submeta {
-  font-size: 7pt;
-  margin-top: 2px;
+  font-size: 7.4pt;
+  margin-top: 3px;
 }
 
 .a4-toc-kpi-strip {
@@ -3261,11 +3264,11 @@ body {
   justify-content: space-between;
   gap: 6px;
   background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-radius: 3px;
-  padding: 3px 8px;
-  margin-bottom: 5px;
-  font-size: 7.3pt;
+  border: 1.2px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 5px 10px;
+  margin-bottom: 7px;
+  font-size: 7.8pt;
   color: #1e293b;
 }
 
@@ -3293,12 +3296,12 @@ body {
   background: #e2e8f0;
   color: #0f172a;
   font-weight: 800;
-  font-size: 6.5pt;
-  line-height: 1.2;
-  padding: 1.5px 4px;
-  border-top: 1px solid #475569;
+  font-size: 7pt;
+  line-height: 1.25;
+  padding: 2.5px 5px;
+  border-top: 1.2px solid #475569;
   border-bottom: 1px solid #94a3b8;
-  margin-top: 2px;
+  margin-top: 4px;
   break-after: avoid;
   page-break-after: avoid;
   white-space: nowrap;
@@ -3307,8 +3310,9 @@ body {
 }
 
 .a4-toc-columns.cols-3 .a4-toc-col-area {
-  font-size: 5.9pt;
-  padding: 1px 3px;
+  font-size: 6.4pt;
+  padding: 2px 4px;
+  margin-top: 3.5px;
 }
 
 .a4-toc-col-item {
@@ -3318,19 +3322,52 @@ body {
   border-bottom: 0.6px solid #cbd5e1;
   border-left: 0.6px solid #cbd5e1;
   border-right: 0.6px solid #cbd5e1;
-  padding: 1.5px 3.5px;
-  font-size: 6.6pt;
-  line-height: 1.18;
+  padding: 2.6px 4px;
+  font-size: 6.9pt;
+  line-height: 1.24;
   color: #0f172a;
   break-inside: avoid;
   page-break-inside: avoid;
 }
 
 .a4-toc-columns.cols-3 .a4-toc-col-item {
-  padding: 1px 2.5px;
-  font-size: 5.7pt;
-  line-height: 1.12;
-  gap: 2px;
+  padding: 2px 3px;
+  font-size: 6.2pt;
+  line-height: 1.22;
+  gap: 2.5px;
+}
+
+.a4-toc-memo-box {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.a4-toc-memo-inner {
+  border: 1.2px solid #94a3b8;
+  border-radius: 4px;
+  background: #f8fafc;
+  padding: 6px 10px 8px 10px;
+}
+
+.a4-toc-memo-title {
+  font-size: 7.8pt;
+  font-weight: 800;
+  color: #334155;
+  margin-bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.a4-toc-memo-title small {
+  font-weight: 600;
+  color: #64748b;
+  font-size: 7pt;
+}
+
+.a4-toc-memo-line {
+  border-bottom: 1px dashed #cbd5e1;
+  height: 17px;
 }
 
 .a4-toc-col-item:nth-child(even) {

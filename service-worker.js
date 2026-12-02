@@ -1,5 +1,5 @@
 // Service Worker for TDR HVAC Field List (Offline PWA)
-const CACHE_NAME = 'tdr-hvac-field-v37';
+const CACHE_NAME = 'tdr-hvac-field-v38';
 
 const ASSETS_TO_CACHE = [
   './',
