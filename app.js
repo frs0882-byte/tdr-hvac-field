@@ -1099,6 +1099,7 @@ class HVACApp {
     document.getElementById('print-modal-tag-select')?.addEventListener('change', () => this.renderChecklistPrintPreview());
     document.getElementById('print-modal-keyword-input')?.addEventListener('input', () => this.renderChecklistPrintPreview());
     document.getElementById('print-modal-check-select')?.addEventListener('change', () => this.renderChecklistPrintPreview());
+    document.getElementById('print-modal-toc-select')?.addEventListener('change', () => this.renderChecklistPrintPreview());
     document.getElementById('exec-checklist-print-btn')?.addEventListener('click', () => this.executeChecklistPrint());
 
     // 写真付きカルテ 対象・タグ絞り込み＆印刷
@@ -3169,6 +3170,7 @@ class HVACApp {
   buildChecklistPrintHtml(sourceType, checkMarkMode, extraOpts = {}) {
     const ctx = this.getExportContextInfo(sourceType, extraOpts);
     const expRows = this.getExpandedRows(ctx.records, ctx.filterUnitType);
+    const includeToc = extraOpts.includeToc !== false;
 
     const now = new Date();
     const dateStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
@@ -3185,129 +3187,246 @@ class HVACApp {
       `;
     }
 
-    // 施設ごとの統計集計マップ（連続ブロック用）
-    const facStats = new Map();
+    // 施設ごとの連続ブロック配列を構築（ページ跨ぎ時 thead 自動繰り返し＋目次生成用）
+    const facGroups = [];
+    let currentGroup = null;
     expRows.forEach(r => {
       const fKey = `${r.park || ''}||${r.area || ''}||${r.facility || ''}`;
-      if (!facStats.has(fKey)) {
-        facStats.set(fKey, { count: 0, units: 0, rooms: new Set() });
+      if (!currentGroup || currentGroup.key !== fKey) {
+        currentGroup = {
+          index: facGroups.length + 1,
+          key: fKey,
+          park: r.park || '',
+          area: r.area || '',
+          facility: r.facility || '施設未設定',
+          rows: [],
+          rooms: new Set(),
+          units: 0,
+          startNo: r.no,
+          endNo: r.no
+        };
+        facGroups.push(currentGroup);
       }
-      const st = facStats.get(fKey);
-      st.count += 1;
-      st.units += (r.equipNum || 0);
-      st.rooms.add(`${r.floor || ''}||${r.room || ''}`);
+      currentGroup.rows.push(r);
+      currentGroup.rooms.add(`${r.floor || ''}||${r.room || ''}`);
+      currentGroup.units += (r.equipNum || 0);
+      currentGroup.endNo = r.no;
     });
 
-    let lastFacKey = null;
-    let lastRoomSig = null;
-    const rowsHtml = expRows.map(r => {
-      const isChecked = (checkMarkMode === 'sync') && r.completed;
-      const fKey = `${r.park || ''}||${r.area || ''}||${r.facility || ''}`;
-      const roomSig = `${fKey}||${r.floor || ''}||${r.room || ''}`;
-      const isNewFac = (fKey !== lastFacKey);
-      const isNewRoom = (roomSig !== lastRoomSig);
-      lastFacKey = fKey;
-      lastRoomSig = roomSig;
+    // 1. 先頭目次ページHTML（ファイリング・会議精査用）
+    let tocHtml = '';
+    if (includeToc) {
+      const effTag = ctx.effectiveTag || '';
+      let divBadgeClass = '';
+      let divBadgeText = '📋 区分: すべて表示';
+      if (effTag.startsWith('include:')) {
+        divBadgeClass = 'is-lic';
+        divBadgeText = `🏷️ 区分: ${this.getTagFilterLabel(effTag)}`;
+      } else if (effTag.startsWith('exclude:') || effTag === '__SELF_ONLY__' || effTag === '__NO_TAG__') {
+        divBadgeClass = 'is-self';
+        divBadgeText = `📱 区分: ${this.getTagFilterLabel(effTag)}`;
+      } else if (effTag) {
+        divBadgeText = `🏷️ 区分: ${this.getTagFilterLabel(effTag)}`;
+      }
 
-      let groupHeaderHtml = '';
-      if (isNewFac) {
-        const st = facStats.get(fKey);
-        groupHeaderHtml = `
-          <tr class="a4-facility-group-row">
-            <td colspan="7">
-              <div class="a4-fac-banner">
-                <div class="a4-fac-title-wrap">
-                  <span class="a4-fac-icon">🏢</span>
-                  <span class="a4-fac-name">${this.escapeHtml(r.facility || '施設未設定')}</span>
-                  <span class="a4-fac-area-tag">[${this.escapeHtml(r.park)}] ${this.escapeHtml(r.area || '')}</span>
-                </div>
-                <span class="a4-fac-count-tag">${st.rooms.size}部屋 / ${st.count}項目 (計${st.units}台)</span>
-              </div>
-            </td>
+      let lastTocAreaKey = null;
+      const tocRowsHtml = facGroups.map(g => {
+        const facNoStr = String(g.index).padStart(2, '0');
+        const areaKey = `${g.park}||${g.area}`;
+        let areaRowHtml = '';
+        if (areaKey !== lastTocAreaKey) {
+          lastTocAreaKey = areaKey;
+          areaRowHtml = `
+            <tr class="a4-toc-area-row">
+              <td colspan="7">[${this.escapeHtml(g.park)}] ${this.escapeHtml(g.area || 'エリア未設定')}</td>
+            </tr>
+          `;
+        }
+        const noRangeStr = g.startNo === g.endNo ? `No.${g.startNo}` : `No.${g.startNo} 〜 ${g.endNo}`;
+        return `
+          ${areaRowHtml}
+          <tr>
+            <td class="a4-toc-fac-no">${facNoStr}</td>
+            <td class="a4-toc-fac-name">${this.escapeHtml(g.facility)}</td>
+            <td class="a4-toc-num">${g.rooms.size}室</td>
+            <td class="a4-toc-num">${g.rows.length}件</td>
+            <td class="a4-toc-num">${g.units}台</td>
+            <td class="a4-toc-range">${noRangeStr}</td>
+            <td class="a4-toc-check">□</td>
           </tr>
         `;
-      }
+      }).join('');
 
-      const rowClasses = [
-        (!isNewFac && isNewRoom) ? 'row-room-start' : '',
-        (!isNewFac && !isNewRoom) ? 'row-same-room-cont' : '',
-        isChecked ? 'row-done' : ''
-      ].filter(Boolean).join(' ');
+      tocHtml = `
+        <div class="a4-toc-page">
+          <div class="a4-toc-header">
+            <div>
+              <h2 class="a4-toc-title">TDR 空調設備 現場リスト【目次】</h2>
+              <div class="a4-toc-div-badge ${divBadgeClass}">${this.escapeHtml(divBadgeText)}</div>
+              <div class="a4-toc-submeta">
+                抽出条件: ${this.escapeHtml(ctx.conditionLabel)}　／　出力日: ${dateStr}
+              </div>
+            </div>
+            <table class="a4-sign-box">
+              <tr><th>会議/確認日</th><th>担当班 / 確認者</th><th>総ページ</th></tr>
+              <tr><td>　/　/</td><td></td><td>全　　P</td></tr>
+            </table>
+          </div>
 
-      let memoHtml = '<div class="paper-memo-line"></div>';
-      if (isChecked && r.completedAt) {
-        try {
-          const d = new Date(r.completedAt);
-          const timeStr = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-          memoHtml = `<span class="paper-memo-done">済 ${timeStr}</span>`;
-        } catch (e) {
-          memoHtml = `<span class="paper-memo-done">済</span>`;
+          <div class="a4-toc-kpi-grid">
+            <div class="a4-toc-kpi-card">
+              <span class="a4-toc-kpi-label">対象施設</span>
+              <span class="a4-toc-kpi-val">${facGroups.length}ヶ所</span>
+            </div>
+            <div class="a4-toc-kpi-card">
+              <span class="a4-toc-kpi-label">対象部屋</span>
+              <span class="a4-toc-kpi-val">${roomSet.size}室</span>
+            </div>
+            <div class="a4-toc-kpi-card">
+              <span class="a4-toc-kpi-label">点検項目行</span>
+              <span class="a4-toc-kpi-val">${expRows.length}件</span>
+            </div>
+            <div class="a4-toc-kpi-card">
+              <span class="a4-toc-kpi-label">空調機総数</span>
+              <span class="a4-toc-kpi-val">${totalUnits}台</span>
+            </div>
+          </div>
+
+          <div class="a4-toc-guide">
+            💡 <strong>ファイリング見方:</strong> 左端の <strong>[01][02]...</strong> は本編の各施設見出し番号と連動しています。印刷時は全ページ下部中央にページ番号が自動印字されます（施設が次頁へ跨ぐ場合は次頁先頭に施設名が再表示されます）。
+          </div>
+
+          <table class="a4-toc-table">
+            <thead>
+              <tr>
+                <th style="width:44px; text-align:center;">施設No</th>
+                <th>施設 / アトラクション名</th>
+                <th style="width:52px; text-align:right;">部屋数</th>
+                <th style="width:52px; text-align:right;">項目数</th>
+                <th style="width:56px; text-align:right;">総台数</th>
+                <th style="width:92px; text-align:center;">本編 No.範囲</th>
+                <th style="width:44px; text-align:center;">精査</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tocRowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // 2. 施設ごとの独立テーブル群（各テーブルのtheadに施設バナーを入れ、ページ跨ぎ時も次頁先頭に自動再表示）
+    const tablesHtml = facGroups.map(g => {
+      const facNoStr = String(g.index).padStart(2, '0');
+      let lastRoomSig = null;
+
+      const bodyRowsHtml = g.rows.map((r, idxInFac) => {
+        const isChecked = (checkMarkMode === 'sync') && r.completed;
+        const roomSig = `${r.floor || ''}||${r.room || ''}`;
+        const isNewRoom = (roomSig !== lastRoomSig);
+        lastRoomSig = roomSig;
+
+        const rowClasses = [
+          (idxInFac > 0 && isNewRoom) ? 'row-room-start' : '',
+          (idxInFac > 0 && !isNewRoom) ? 'row-same-room-cont' : '',
+          isChecked ? 'row-done' : ''
+        ].filter(Boolean).join(' ');
+
+        let memoHtml = '<div class="paper-memo-line"></div>';
+        if (isChecked && r.completedAt) {
+          try {
+            const d = new Date(r.completedAt);
+            const timeStr = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            memoHtml = `<span class="paper-memo-done">済 ${timeStr}</span>`;
+          } catch (e) {
+            memoHtml = `<span class="paper-memo-done">済</span>`;
+          }
         }
-      }
 
-      // 階層＋部屋名をメインに主役表示（同部屋連続時は軽くラベル補足）
-      const floorBadge = r.floor ? `<span class="paper-floor-badge">${this.escapeHtml(r.floor)}</span>` : '';
-      const locHtml = isNewRoom
-        ? `<div class="paper-room-line">${floorBadge}<span class="paper-room-main">${this.escapeHtml(r.room || '-')}</span></div>`
-        : `<div class="paper-room-line is-cont">${floorBadge}<span class="paper-room-main">${this.escapeHtml(r.room || '-')}</span><span class="paper-cont-tag">(同室別機種)</span></div>`;
+        // 階層＋部屋名をメインに主役表示（同部屋連続時は軽くラベル補足）
+        const floorBadge = r.floor ? `<span class="paper-floor-badge">${this.escapeHtml(r.floor)}</span>` : '';
+        const locHtml = isNewRoom
+          ? `<div class="paper-room-line">${floorBadge}<span class="paper-room-main">${this.escapeHtml(r.room || '-')}</span></div>`
+          : `<div class="paper-room-line is-cont">${floorBadge}<span class="paper-room-main">${this.escapeHtml(r.room || '-')}</span><span class="paper-cont-tag">(同室別機種)</span></div>`;
+
+        return `
+          <tr class="${rowClasses}">
+            <td class="col-chk"><span class="paper-checkbox ${isChecked ? 'checked' : ''}">${isChecked ? '✔' : ''}</span></td>
+            <td class="col-no">${r.no}</td>
+            <td class="col-loc">${locHtml}</td>
+            <td class="col-eqp">
+              <div class="paper-equip-wrap">
+                <span class="paper-equip-pill ${r.typeGroup}">${this.escapeHtml(r.equipType)}</span>
+                <span class="paper-equip-count">${this.escapeHtml(r.equipCount)}</span>
+              </div>
+            </td>
+            <td class="col-req">
+              <span class="paper-req-gear">${r.equipment ? this.escapeHtml(r.equipment) : '-'}</span>
+              ${r.access ? `<span class="paper-req-access">(${this.escapeHtml(r.access)})</span>` : ''}
+            </td>
+            <td class="col-nte"><span class="paper-notes-text">${this.escapeHtml(r.notes || '-')}</span></td>
+            <td class="col-mem">${memoHtml}</td>
+          </tr>
+        `;
+      }).join('');
 
       return `
-        ${groupHeaderHtml}
-        <tr class="${rowClasses}">
-          <td class="col-chk"><span class="paper-checkbox ${isChecked ? 'checked' : ''}">${isChecked ? '✔' : ''}</span></td>
-          <td class="col-no">${r.no}</td>
-          <td class="col-loc">${locHtml}</td>
-          <td class="col-eqp">
-            <div class="paper-equip-wrap">
-              <span class="paper-equip-pill ${r.typeGroup}">${this.escapeHtml(r.equipType)}</span>
-              <span class="paper-equip-count">${this.escapeHtml(r.equipCount)}</span>
-            </div>
-          </td>
-          <td class="col-req">
-            <span class="paper-req-gear">${r.equipment ? this.escapeHtml(r.equipment) : '-'}</span>
-            ${r.access ? `<span class="paper-req-access">(${this.escapeHtml(r.access)})</span>` : ''}
-          </td>
-          <td class="col-nte"><span class="paper-notes-text">${this.escapeHtml(r.notes || '-')}</span></td>
-          <td class="col-mem">${memoHtml}</td>
-        </tr>
+        <table class="a4-print-table">
+          <thead>
+            <tr class="a4-facility-group-row">
+              <th colspan="7">
+                <div class="a4-fac-banner">
+                  <div class="a4-fac-title-wrap">
+                    <span class="a4-fac-no-pill">${facNoStr}</span>
+                    <span class="a4-fac-icon">🏢</span>
+                    <span class="a4-fac-name">${this.escapeHtml(g.facility)}</span>
+                    <span class="a4-fac-area-tag">[${this.escapeHtml(g.park)}] ${this.escapeHtml(g.area || '')}</span>
+                  </div>
+                  <span class="a4-fac-count-tag">${g.rooms.size}部屋 / ${g.rows.length}項目 (計${g.units}台)</span>
+                </div>
+              </th>
+            </tr>
+            <tr>
+              <th class="col-chk">済</th>
+              <th class="col-no">No</th>
+              <th class="col-loc">階層 / 部屋名（メイン）</th>
+              <th class="col-eqp">点検対象機器・台数</th>
+              <th class="col-req">必要なもの / アクセス</th>
+              <th class="col-nte">備考・特記事項</th>
+              <th class="col-mem">確認メモ</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bodyRowsHtml}
+          </tbody>
+        </table>
       `;
     }).join('');
 
     return `
-      <div class="a4-sheet-header">
-        <div>
-          <h2 class="a4-sheet-title">TDR 空調設備 作業チェックリスト</h2>
-          <div class="a4-sheet-meta">
-            抽出条件: ${this.escapeHtml(ctx.conditionLabel)}　／　出力日: ${dateStr}
+      ${tocHtml}
+      <div class="a4-checklist-body-section">
+        <div class="a4-sheet-header">
+          <div>
+            <h2 class="a4-sheet-title">TDR 空調設備 作業チェックリスト</h2>
+            <div class="a4-sheet-meta">
+              抽出条件: ${this.escapeHtml(ctx.conditionLabel)}　／　出力日: ${dateStr}
+            </div>
           </div>
+          <table class="a4-sign-box">
+            <tr><th>実施日</th><th>作業班 / 担当</th><th>完了確認</th></tr>
+            <tr><td>　/　/</td><td></td><td>${checkMarkMode === 'sync' ? doneCount : '　'} / ${expRows.length} 件</td></tr>
+          </table>
         </div>
-        <table class="a4-sign-box">
-          <tr><th>実施日</th><th>作業班 / 担当</th><th>完了確認</th></tr>
-          <tr><td>　/　/</td><td></td><td>${checkMarkMode === 'sync' ? doneCount : '　'} / ${expRows.length} 件</td></tr>
-        </table>
-      </div>
 
-      <div class="a4-summary-strip">
-        <span>対象合計: ${roomSet.size}部屋 / ${expRows.length}機器 (計 ${totalUnits}台)</span>
-        <span>${checkMarkMode === 'sync' ? `現在完了: ${doneCount}件 / 未着手: ${expRows.length - doneCount}件` : '□ チェック欄空欄モード（紙記入用）'}</span>
-      </div>
+        <div class="a4-summary-strip">
+          <span>対象合計: ${facGroups.length}施設 / ${roomSet.size}部屋 / ${expRows.length}機器 (計 ${totalUnits}台)</span>
+          <span>${checkMarkMode === 'sync' ? `現在完了: ${doneCount}件 / 未着手: ${expRows.length - doneCount}件` : '□ チェック欄空欄モード（紙記入用）'}</span>
+        </div>
 
-      <table class="a4-print-table">
-        <thead>
-          <tr>
-            <th class="col-chk">済</th>
-            <th class="col-no">No</th>
-            <th class="col-loc">階層 / 部屋名（メイン）</th>
-            <th class="col-eqp">点検対象機器・台数</th>
-            <th class="col-req">必要なもの / アクセス</th>
-            <th class="col-nte">備考・特記事項</th>
-            <th class="col-mem">確認メモ</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml}
-        </tbody>
-      </table>
+        ${tablesHtml}
+      </div>
     `;
   }
 
@@ -3316,7 +3435,12 @@ class HVACApp {
     const chkMode = document.getElementById('print-modal-check-select')?.value || 'blank';
     const tagFilter = document.getElementById('print-modal-tag-select')?.value || '';
     const keywordFilter = document.getElementById('print-modal-keyword-input')?.value || '';
-    const html = this.buildChecklistPrintHtml(src, chkMode, { tagFilter, keywordFilter });
+    const tocMode = document.getElementById('print-modal-toc-select')?.value || 'with_toc';
+    const html = this.buildChecklistPrintHtml(src, chkMode, {
+      tagFilter,
+      keywordFilter,
+      includeToc: tocMode !== 'no_toc'
+    });
 
     const previewEl = document.getElementById('checklist-print-preview-sheet');
     if (previewEl) previewEl.innerHTML = html;
