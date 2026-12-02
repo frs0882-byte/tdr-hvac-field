@@ -3407,47 +3407,39 @@ class HVACApp {
           isChecked ? 'row-done' : ''
         ].filter(Boolean).join(' ');
 
-        let memoHtml = '<div class="paper-memo-line"></div>';
-        if (isChecked && r.completedAt) {
-          try {
-            const d = new Date(r.completedAt);
-            const timeStr = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-            memoHtml = `<span class="paper-memo-done">済 ${timeStr}</span>`;
-          } catch (e) {
-            memoHtml = `<span class="paper-memo-done">済</span>`;
-          }
-        }
-
         // 階層＋部屋名を1行でコンパクト表示
         const floorBadge = r.floor ? `<span class="paper-floor-badge">${this.escapeHtml(r.floor)}</span>` : '';
         const locHtml = isNewRoom
           ? `<div class="paper-room-line">${floorBadge}<span class="paper-room-main">${this.escapeHtml(r.room || '-')}</span></div>`
           : `<div class="paper-room-line is-cont">${floorBadge}<span class="paper-room-main">${this.escapeHtml(r.room || '-')}</span><span class="paper-cont-tag">(同室)</span></div>`;
 
-        // 機器・台数表示（1部屋1行モード＝各機種にミニ□を付けて横並び / 展開モード＝コンパクトピル＋台数）
+        // 機器・台数表示（機器未登録 / 「なし」など空欄の場合はマークを出さず空欄のまま）
+        const validEquipItems = (r.equipItems || []).filter(it => it.key !== null && it.key !== undefined);
         let equipCellHtml = '';
-        if (density === 'room_compact') {
-          const chips = r.equipItems.map(it => {
-            const itemDone = (checkMarkMode === 'sync') && it.completed;
-            const cntDisp = it.equipCount && it.equipCount !== '-' ? `<span class="paper-compact-num">${this.escapeHtml(it.equipCount)}</span>` : '';
-            return `<span class="paper-compact-chip ${it.typeGroup} ${itemDone ? 'is-done' : ''}"><span class="paper-mini-chk">${itemDone ? '☑' : '□'}</span>${this.escapeHtml(it.shortLabel)}${cntDisp ? ' ' + cntDisp : ''}</span>`;
-          }).join('');
-          equipCellHtml = `<div class="paper-compact-equip-list">${chips}</div>`;
-        } else {
-          const it = r.equipItems[0];
-          equipCellHtml = `
-            <div class="paper-equip-wrap">
-              <span class="paper-equip-pill ${it.typeGroup}">${this.escapeHtml(it.shortLabel)}</span>
-              <span class="paper-equip-count">${this.escapeHtml(it.equipCount)}</span>
-            </div>
-          `;
+        if (validEquipItems.length > 0) {
+          if (density === 'room_compact') {
+            const chips = validEquipItems.map(it => {
+              const itemDone = (checkMarkMode === 'sync') && it.completed;
+              const cntDisp = it.equipCount && it.equipCount !== '-' ? `<span class="paper-compact-num">${this.escapeHtml(it.equipCount)}</span>` : '';
+              return `<span class="paper-compact-chip ${it.typeGroup} ${itemDone ? 'is-done' : ''}"><span class="paper-mini-chk">${itemDone ? '☑' : '□'}</span>${this.escapeHtml(it.shortLabel)}${cntDisp ? ' ' + cntDisp : ''}</span>`;
+            }).join('');
+            equipCellHtml = `<div class="paper-compact-equip-list">${chips}</div>`;
+          } else {
+            const it = validEquipItems[0];
+            equipCellHtml = `
+              <div class="paper-equip-wrap">
+                <span class="paper-equip-pill ${it.typeGroup}">${this.escapeHtml(it.shortLabel)}</span>
+                <span class="paper-equip-count">${this.escapeHtml(it.equipCount)}</span>
+              </div>
+            `;
+          }
         }
 
-        // 必要なもの / アクセス（「-」だけの無駄な行を省き、コンパクトに並べる）
+        // 必要なもの / アクセス（両方空の場合は空欄のまま）
         const reqParts = [];
         if (r.equipment) reqParts.push(`<span class="paper-req-gear">${this.escapeHtml(r.equipment)}</span>`);
         if (r.access) reqParts.push(`<span class="paper-req-access">${this.escapeHtml(r.access)}</span>`);
-        const reqHtml = reqParts.length > 0 ? reqParts.join('') : '<span class="text-muted" style="color:#94a3b8;">-</span>';
+        const reqHtml = reqParts.join('');
 
         const notesHtml = r.notes ? `<span class="paper-notes-text">${this.escapeHtml(r.notes)}</span>` : '';
 
@@ -3467,7 +3459,6 @@ class HVACApp {
             <td class="col-eqp">${equipCellHtml}</td>
             <td class="col-req">${reqHtml}</td>
             <td class="col-nte">${notesHtml}</td>
-            <td class="col-mem">${memoHtml}</td>
           </tr>
         `;
       }).join('');
@@ -3481,11 +3472,10 @@ class HVACApp {
             <col class="col-eqp">
             <col class="col-req">
             <col class="col-nte">
-            <col class="col-mem">
           </colgroup>
           <thead>
             <tr class="a4-facility-group-row">
-              <th colspan="7">
+              <th colspan="6">
                 <div class="a4-fac-banner">
                   <div class="a4-fac-title-wrap">
                     <span class="a4-fac-no-pill">${facNoStr}</span>
@@ -3504,7 +3494,6 @@ class HVACApp {
               <th class="col-eqp">${density === 'room_compact' ? '点検機器・台数 (個別□)' : '点検対象機器・台数'}</th>
               <th class="col-req">必要なもの / アクセス</th>
               <th class="col-nte">備考・特記事項</th>
-              <th class="col-mem">メモ</th>
             </tr>
           </thead>
           <tbody>

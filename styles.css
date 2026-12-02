@@ -3271,14 +3271,13 @@ body {
   white-space: nowrap;
 }
 
-/* 各列のA4縦省ページ・ファイリング最適幅（<colgroup>と連動し正確に配分） */
+/* 各列のA4縦省ページ・ファイリング最適幅（6列・メモ列なし・<colgroup>と連動） */
 .col-no  { width: 4%; text-align: center !important; padding-left: 2px !important; padding-right: 2px !important; font-size: 7.2pt !important; white-space: nowrap; }
 .col-chk { width: 3.5%; text-align: center !important; padding-left: 2px !important; padding-right: 2px !important; }
-.col-loc { width: 23.5%; }
-.col-eqp { width: 22.5%; }
-.col-req { width: 23%; }
-.col-nte { width: 17%; }
-.col-mem { width: 6.5%; }
+.col-loc { width: 25%; }
+.col-eqp { width: 23%; }
+.col-req { width: 25.5%; }
+.col-nte { width: 19%; }
 
 .paper-check-done-mark {
   display: inline-block;
