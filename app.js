@@ -4856,16 +4856,49 @@ class HVACApp {
     if (emptyState) emptyState.classList.add('hidden');
 
     if (container) {
-      container.innerHTML = filtered.map(r => this.renderChecklistItem(r)).join('');
+      // 連続する同一施設をまとめてヘッダー1行で括り、各部屋カードをぎゅっと高密度に表示
+      const groups = [];
+      for (const r of filtered) {
+        const key = `${r.park || ''}\u0000${r.area || ''}\u0000${r.facility || ''}`;
+        const last = groups[groups.length - 1];
+        if (last && last.key === key) {
+          last.items.push(r);
+        } else {
+          groups.push({
+            key,
+            park: r.park || '',
+            area: r.area || '',
+            facility: r.facility || '(施設未設定)',
+            items: [r]
+          });
+        }
+      }
+
+      container.innerHTML = groups.map(g => {
+        const doneRooms = g.items.filter(item => this.isRecordTargetCompleted(item, filterUnitTypes)).length;
+        const isGroupDone = g.items.length > 0 && doneRooms === g.items.length;
+        const countLabel = doneRooms > 0 ? `${doneRooms}/${g.items.length}室` : `${g.items.length}室`;
+        const locParts = [g.park ? `[${this.escapeHtml(g.park)}]` : '', this.escapeHtml(g.area)].filter(Boolean).join(' ');
+        const headerHtml = `
+          <div class="check-facility-group-bar">
+            <div class="check-facility-group-left">
+              <span class="check-facility-group-name">🏢 ${this.escapeHtml(g.facility)}</span>
+              ${locParts ? `<span class="check-facility-group-loc">${locParts}</span>` : ''}
+            </div>
+            <span class="check-facility-group-count ${isGroupDone ? 'all-done' : ''}">${isGroupDone ? '✔ ' : ''}${countLabel}</span>
+          </div>
+        `;
+        return headerHtml + g.items.map(r => this.renderChecklistItem(r)).join('');
+      }).join('');
     }
   }
 
-  // 作業チェックリスト用アイテムカード生成（機器別チェック対応）
+  // 作業チェックリスト用アイテムカード生成（現場で一望しやすい高密度コンパクトカード）
   renderChecklistItem(r) {
     const comp = this.getRecordCompletionSummary(r);
     const filterUnitTypes = this.checkMultiFilters?.unitType || [];
     
-    // カードスタイルとメイン特大ボタン
+    // カードスタイルとチェックボタン
     let cardClass = '';
     let checkIcon = '';
     let btnTitle = '';
@@ -4915,65 +4948,52 @@ class HVACApp {
       `;
     }).join('');
 
-    // 完了日時の整形
-    let completedMetaHtml = '';
+    // 右上ミニステータス表示（1機種未着手時はシンプルに台数のみ表示して視覚ノイズを削減）
+    let statusTagHtml = '';
+    if (comp.isAllDone) {
+      statusTagHtml = '<span class="check-status-tag completed">✔ 済</span>';
+    } else if (comp.isAnyDone) {
+      statusTagHtml = `<span class="check-status-tag partial">⚡${comp.doneCount}/${comp.totalCount}</span>`;
+    } else if (comp.totalCount > 1) {
+      statusTagHtml = `<span class="check-status-tag pending">0/${comp.totalCount}</span>`;
+    }
+
+    // 付帯メタ情報（必要なもの・アクセス・フィルター・備考・完了日時）を1行に集約
+    const metaParts = [];
+    if (r.filterSpec) metaParts.push(`<span class="check-tag check-tag-filter" title="フィルター仕様">⚙️ ${this.escapeHtml(r.filterSpec)}</span>`);
+    if (r.machineNo) metaParts.push(`<span class="check-tag check-tag-filter" title="機番・系統">#️⃣ ${this.escapeHtml(r.machineNo)}</span>`);
+    if (r.equipment) metaParts.push(`<span class="check-tag check-tag-gear" title="必要なもの">🪜 ${this.escapeHtml(r.equipment)}</span>`);
+    if (r.access) metaParts.push(`<span class="check-tag check-tag-access" title="アクセス方法">🚪 ${this.escapeHtml(r.access)}</span>`);
+    if (r.notes) metaParts.push(`<span class="check-notes-box">⚠️ ${this.escapeHtml(r.notes)}</span>`);
     if (r.completedAt) {
       try {
         const d = new Date(r.completedAt);
         const timeStr = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-        completedMetaHtml = `<div class="check-completed-meta"><span>${comp.isAllDone ? '✅ 全作業完了' : '⚡ 最終更新'}: ${timeStr}</span></div>`;
+        metaParts.push(`<span class="check-completed-meta">${comp.isAllDone ? '✅' : '⚡'} ${timeStr}</span>`);
       } catch (e) {}
-    }
-
-    // ステータスタグの表示
-    let statusTagHtml = '';
-    if (comp.isAllDone) {
-      statusTagHtml = '<span class="check-status-tag completed">✅ 全完了</span>';
-    } else if (comp.isAnyDone) {
-      statusTagHtml = `<span class="check-status-tag partial">⚡ 一部完了 (${comp.doneCount}/${comp.totalCount})</span>`;
-    } else {
-      statusTagHtml = '<span class="check-status-tag pending">⏳ 未着手</span>';
     }
 
     return `
       <div class="check-item-card ${cardClass}" id="check-card-${r.id}">
-        <!-- 特大チェックボタン（現場の指先タップに最適・部屋全体の全完了/全未着手をトグル） -->
+        <!-- チェックボタン（部屋全体の全完了/全未着手をトグル） -->
         <button type="button" class="check-box-btn" title="${btnTitle}" onclick="app.toggleRecordComplete('${r.id}')">
           ${checkIcon}
         </button>
 
         <div class="check-item-content">
-          <div class="check-item-header">
-            <span class="check-location-sub">🏰 [${r.park}] ${this.escapeHtml(r.area)} ＞ ${this.escapeHtml(r.facility)} ${r.floor ? `(${this.escapeHtml(r.floor)})` : ''}</span>
-            ${statusTagHtml}
-          </div>
-
-          <div class="check-room-title">📍 ${this.escapeHtml(r.room)}</div>
-
-          <!-- 機器別チェックチップ群（異なる機器を個別点検可能） -->
-          ${comp.equips.length > 0 ? `
-            <div class="check-equip-chips-section">
-              <div class="check-equip-chips-header">
-                <span>⚙️ 機器別チェック (タップで個別切替):</span>
-                <span class="check-equip-progress-hint">${comp.doneCount} / ${comp.totalCount} 完了</span>
-              </div>
-              <div class="check-equip-chips-row">
-                ${equipChipsHtml}
-              </div>
+          <div class="check-item-top-row">
+            <div class="check-room-title-wrap">
+              ${r.floor ? `<span class="check-floor-badge">${this.escapeHtml(r.floor)}</span>` : ''}
+              <div class="check-room-title">${this.escapeHtml(r.room)}</div>
             </div>
-          ` : ''}
-
-          <!-- 現場仕様タグ群 -->
-          <div class="check-tags-row">
-            <span class="check-tag check-tag-units">計 ${totalUnits}台</span>
-            ${r.filterSpec ? `<span class="check-tag check-tag-filter" title="フィルター仕様">⚙️ ${this.escapeHtml(r.filterSpec)}</span>` : ''}
-            ${r.machineNo ? `<span class="check-tag check-tag-filter" title="機番・系統">#️⃣ ${this.escapeHtml(r.machineNo)}</span>` : ''}
-            ${r.equipment ? `<span class="check-tag check-tag-gear" title="必要なもの">🪜 ${this.escapeHtml(r.equipment)}</span>` : ''}
-            ${r.access ? `<span class="check-tag check-tag-access" title="アクセス方法">🚪 ${this.escapeHtml(r.access)}</span>` : ''}
+            <div class="check-top-status-wrap">
+              ${statusTagHtml}
+              <span class="check-mini-units">${totalUnits}台</span>
+            </div>
           </div>
 
-          ${r.notes ? `<div class="check-notes-box">⚠️ ${this.escapeHtml(r.notes)}</div>` : ''}
-          ${completedMetaHtml}
+          ${comp.equips.length > 0 ? `<div class="check-equip-chips-row">${equipChipsHtml}</div>` : ''}
+          ${metaParts.length > 0 ? `<div class="check-meta-compact">${metaParts.join('')}</div>` : ''}
           ${photosHtml}
         </div>
       </div>

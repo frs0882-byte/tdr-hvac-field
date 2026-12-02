@@ -2340,22 +2340,81 @@ body {
   color: #34d399;
 }
 
-/* チェックリスト一覧アイテム */
+/* チェックリスト一覧アイテム（現場で一望しやすい高密度コンパクト設計） */
 .checklist-items-container {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+/* 連続する同一施設のグループ見出し */
+.check-facility-group-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  margin-top: 5px;
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.16), rgba(30, 41, 59, 0.92));
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-left: 3px solid #38bdf8;
+  border-radius: 6px;
+}
+
+.checklist-items-container > .check-facility-group-bar:first-child {
+  margin-top: 0;
+}
+
+.check-facility-group-left {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.check-facility-group-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.25;
+}
+
+.check-facility-group-loc {
+  font-size: 10.5px;
+  color: #94a3b8;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.check-facility-group-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7dd3fc;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  padding: 1px 6px;
+  border-radius: 9999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.check-facility-group-count.all-done {
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.12);
 }
 
 .check-item-card {
   background: rgba(30, 41, 59, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--radius);
-  padding: 12px 14px;
+  border-radius: 8px;
+  padding: 6px 9px;
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 8px;
   transition: all var(--transition-fast);
   position: relative;
   overflow: hidden;
@@ -2378,7 +2437,7 @@ body {
   left: 0;
   top: 0;
   bottom: 0;
-  width: 4px;
+  width: 3px;
   background: #10b981;
 }
 
@@ -2394,16 +2453,16 @@ body {
   left: 0;
   top: 0;
   bottom: 0;
-  width: 4px;
+  width: 3px;
   background: #0ea5e9;
 }
 
-/* 特大チェックボタン（現場の指先タップに最適） */
+/* チェックボタン（親指で押しやすく省スペース） */
 .check-box-btn {
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
   background: rgba(15, 23, 42, 0.7);
   border: 2px solid rgba(148, 163, 184, 0.5);
   color: transparent;
@@ -2411,9 +2470,9 @@ body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 22px;
+  font-size: 16px;
   font-weight: 900;
-  margin-top: 2px;
+  margin-top: 1px;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   padding: 0;
   -webkit-tap-highlight-color: transparent;
@@ -2427,14 +2486,14 @@ body {
   background: #10b981;
   border-color: #10b981;
   color: #ffffff;
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
 }
 
 .check-item-card.is-partial .check-box-btn {
   background: rgba(14, 165, 233, 0.25);
   border-color: #0ea5e9;
   color: #38bdf8;
-  box-shadow: 0 0 10px rgba(14, 165, 233, 0.35);
+  box-shadow: 0 0 8px rgba(14, 165, 233, 0.35);
 }
 
 /* チェック行のメイン本文 */
@@ -2443,33 +2502,81 @@ body {
   min-width: 0;
 }
 
-.check-item-header {
+/* 1行目: [階層] 部屋名 + 右側ミニ台数・進捗 */
+.check-item-top-row {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 6px;
-  margin-bottom: 4px;
 }
 
-.check-location-sub {
-  font-size: 11px;
-  color: #94a3b8;
-  font-weight: 500;
+.check-room-title-wrap {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.check-floor-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  padding: 0 4px;
+  border-radius: 3px;
+  line-height: 1.45;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.check-room-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  line-height: 1.28;
+}
+
+.check-item-card.is-completed .check-room-title {
+  color: #cbd5e1;
+}
+
+.check-top-status-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.check-mini-units {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
 }
 
 .check-status-tag {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 1px 5px;
   border-radius: 4px;
   white-space: nowrap;
 }
 
 .check-status-tag.pending {
-  background: rgba(245, 158, 11, 0.15);
+  background: rgba(245, 158, 11, 0.14);
   color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  border: 1px solid rgba(245, 158, 11, 0.28);
 }
 
 .check-status-tag.completed {
@@ -2484,118 +2591,31 @@ body {
   border: 1px solid rgba(14, 165, 233, 0.4);
 }
 
-.check-room-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #ffffff;
-  margin-bottom: 6px;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  line-height: 1.35;
-}
-
-.check-item-card.is-completed .check-room-title {
-  color: #e2e8f0;
-}
-
-/* 現場仕様バッジ群 */
-.check-tags-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 6px;
-}
-
-.check-tag {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 7px;
-  border-radius: 4px;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  white-space: nowrap;
-}
-
-.check-tag-equip {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.3);
-}
-
-.check-tag-units {
-  background: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(251, 191, 36, 0.3);
-  font-weight: 700;
-}
-
-.check-tag-filter {
-  background: rgba(168, 85, 247, 0.18);
-  color: #c084fc;
-  border: 1px solid rgba(168, 85, 247, 0.35);
-  font-weight: 700;
-}
-
-.check-tag-gear {
-  background: rgba(249, 115, 22, 0.15);
-  color: #fb923c;
-  border: 1px solid rgba(249, 115, 22, 0.3);
-}
-
-.check-tag-access {
-  background: rgba(148, 163, 184, 0.15);
-  color: #cbd5e1;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-}
-
-/* 機器別チェックチップ セクション (複数機器の個別点検用) */
-.check-equip-chips-section {
-  margin: 6px 0 8px 0;
-  padding: 8px 10px;
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-}
-
-.check-equip-chips-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-  font-size: 11px;
-  color: #94a3b8;
-  font-weight: 600;
-}
-
-.check-equip-progress-hint {
-  font-size: 11px;
-  color: #38bdf8;
-  font-weight: 700;
-}
-
+/* 機器別チェックチップ行（枠ボックス廃止でダイレクト＆高密度表示） */
 .check-equip-chips-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
+  margin-top: 4px;
 }
 
 .check-equip-chip {
   appearance: none;
-  background: rgba(30, 41, 59, 0.95);
-  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.38);
   color: #f1f5f9;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 12.5px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   cursor: pointer;
   transition: all 0.15s ease;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+  line-height: 1.25;
 }
 
 .check-equip-chip:hover {
@@ -2612,7 +2632,7 @@ body {
   background: #059669;
   border-color: #10b981;
   color: #ffffff;
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.35);
 }
 
 .check-equip-chip.is-done .chip-check-mark {
@@ -2622,13 +2642,13 @@ body {
 }
 
 .check-equip-chip .chip-check-mark {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 900;
   background: rgba(148, 163, 184, 0.25);
   color: #94a3b8;
@@ -2638,38 +2658,91 @@ body {
 /* 絞り込み機種と一致するチップの強調（ハイライト表示） */
 .check-equip-chip.is-highlighted {
   border-color: #38bdf8;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.45);
   position: relative;
 }
 
 .check-equip-chip.is-highlighted:not(.is-done) {
-  background: rgba(14, 165, 233, 0.15);
+  background: rgba(14, 165, 233, 0.16);
   color: #38bdf8;
 }
 
-/* 備考・特記事項ボックス */
-.check-notes-box {
-  background: rgba(15, 23, 42, 0.5);
-  border-left: 3px solid #f59e0b;
-  padding: 4px 8px;
-  font-size: 11px;
-  color: #e2e8f0;
-  border-radius: 0 4px 4px 0;
+/* 現場仕様・備考・完了日時の統合コンパクトメタ行 */
+.check-meta-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
   margin-top: 4px;
+}
+
+.check-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  line-height: 1.35;
+}
+
+.check-tag-equip {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.check-tag-units {
+  background: rgba(251, 191, 36, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  font-weight: 700;
+}
+
+.check-tag-filter {
+  background: rgba(168, 85, 247, 0.16);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  font-weight: 700;
+}
+
+.check-tag-gear {
+  background: rgba(249, 115, 22, 0.14);
+  color: #fb923c;
+  border: 1px solid rgba(249, 115, 22, 0.28);
+}
+
+.check-tag-access {
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+/* 備考・特記事項（コンパクトインライン） */
+.check-notes-box {
+  background: rgba(15, 23, 42, 0.45);
+  border-left: 2px solid #f59e0b;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  color: #e2e8f0;
+  border-radius: 0 3px 3px 0;
   word-break: break-all;
+  line-height: 1.35;
 }
 
 /* 写真サムネイル行 */
 .check-photos-row {
   display: flex;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 4px;
+  margin-top: 4px;
   align-items: center;
 }
 
 .check-photo-thumb {
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   border-radius: 4px;
   object-fit: cover;
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -2683,13 +2756,30 @@ body {
 
 /* 作業完了日時ラベル */
 .check-completed-meta {
-  font-size: 11px;
+  font-size: 10.5px;
   color: #10b981;
-  margin-top: 4px;
   font-weight: 600;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+/* 作業チェックタブの集計バー・件数バーも省スペース化 */
+#tab-check .filtered-stats-bar {
+  padding: 6px 8px;
   gap: 4px;
+  margin-top: 6px;
+}
+
+#tab-check .filtered-stats-bar .fstat-item {
+  font-size: 11px;
+  padding: 2px 6px;
+}
+
+#tab-check .list-summary-bar {
+  margin-top: 6px;
+  font-size: 11px;
 }
 
 /* 階層リスト用ステータスバッジ */
