@@ -1099,6 +1099,7 @@ class HVACApp {
     document.getElementById('print-modal-tag-select')?.addEventListener('change', () => this.renderChecklistPrintPreview());
     document.getElementById('print-modal-keyword-input')?.addEventListener('input', () => this.renderChecklistPrintPreview());
     document.getElementById('print-modal-check-select')?.addEventListener('change', () => this.renderChecklistPrintPreview());
+    document.getElementById('print-modal-density-select')?.addEventListener('change', () => this.renderChecklistPrintPreview());
     document.getElementById('print-modal-toc-select')?.addEventListener('change', () => this.renderChecklistPrintPreview());
     document.getElementById('exec-checklist-print-btn')?.addEventListener('click', () => this.executeChecklistPrint());
 
@@ -3167,10 +3168,29 @@ class HVACApp {
     document.getElementById('checklist-print-modal')?.classList.add('hidden');
   }
 
+  getShortEquipLabel(equipKey, fallbackLabel) {
+    const shortMap = {
+      cassette: '天カセ',
+      floor: '床置',
+      ceiling: '天吊',
+      wall: '壁掛',
+      duct: 'ダクト',
+      other_pac: '他PAC',
+      unknown_pac: '確認中',
+      pac: 'PAC',
+      hex: '全熱',
+      fcu: 'FCU',
+      other: '他機器'
+    };
+    if (equipKey === null || equipKey === undefined) return 'メモ用';
+    return shortMap[equipKey] || fallbackLabel || '空調';
+  }
+
   buildChecklistPrintHtml(sourceType, checkMarkMode, extraOpts = {}) {
     const ctx = this.getExportContextInfo(sourceType, extraOpts);
     const expRows = this.getExpandedRows(ctx.records, ctx.filterUnitType);
     const includeToc = extraOpts.includeToc !== false;
+    const density = extraOpts.density || 'room_compact'; // 'room_compact' | 'equip_expanded'
 
     const now = new Date();
     const dateStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
@@ -3187,10 +3207,62 @@ class HVACApp {
       `;
     }
 
+    // 1部屋1行・高密度モードの場合は同じ recordId の機器を1行にまとめる（個別□はチップ横にすべて保持）
+    let displayRows = [];
+    if (density === 'room_compact') {
+      const roomMap = new Map();
+      expRows.forEach(r => {
+        if (!roomMap.has(r.recordId)) {
+          roomMap.set(r.recordId, {
+            no: displayRows.length + 1,
+            recordId: r.recordId,
+            park: r.park,
+            area: r.area,
+            facility: r.facility,
+            floor: r.floor,
+            room: r.room,
+            equipment: r.equipment,
+            access: r.access,
+            notes: r.notes,
+            completedAt: r.completedAt,
+            equipItems: [],
+            equipNumSum: 0,
+            completed: true
+          });
+          displayRows.push(roomMap.get(r.recordId));
+        }
+        const entry = roomMap.get(r.recordId);
+        entry.equipItems.push({
+          key: r.equipKey,
+          typeGroup: r.typeGroup,
+          shortLabel: this.getShortEquipLabel(r.equipKey, r.equipType),
+          equipCount: r.equipCount,
+          equipNum: r.equipNum || 0,
+          completed: !!r.completed
+        });
+        entry.equipNumSum += (r.equipNum || 0);
+        if (!r.completed) entry.completed = false;
+      });
+    } else {
+      displayRows = expRows.map(r => ({
+        ...r,
+        equipItems: [{
+          key: r.equipKey,
+          typeGroup: r.typeGroup,
+          shortLabel: this.getShortEquipLabel(r.equipKey, r.equipType),
+          equipTypeFull: r.equipType,
+          equipCount: r.equipCount,
+          equipNum: r.equipNum || 0,
+          completed: !!r.completed
+        }],
+        equipNumSum: r.equipNum || 0
+      }));
+    }
+
     // 施設ごとの連続ブロック配列を構築（ページ跨ぎ時 thead 自動繰り返し＋目次生成用）
     const facGroups = [];
     let currentGroup = null;
-    expRows.forEach(r => {
+    displayRows.forEach(r => {
       const fKey = `${r.park || ''}||${r.area || ''}||${r.facility || ''}`;
       if (!currentGroup || currentGroup.key !== fKey) {
         currentGroup = {
@@ -3201,6 +3273,7 @@ class HVACApp {
           facility: r.facility || '施設未設定',
           rows: [],
           rooms: new Set(),
+          equipEntries: 0,
           units: 0,
           startNo: r.no,
           endNo: r.no
@@ -3209,7 +3282,8 @@ class HVACApp {
       }
       currentGroup.rows.push(r);
       currentGroup.rooms.add(`${r.floor || ''}||${r.room || ''}`);
-      currentGroup.units += (r.equipNum || 0);
+      currentGroup.equipEntries += (r.equipItems ? r.equipItems.length : 1);
+      currentGroup.units += (r.equipNumSum || 0);
       currentGroup.endNo = r.no;
     });
 
@@ -3249,7 +3323,7 @@ class HVACApp {
             <td class="a4-toc-fac-no">${facNoStr}</td>
             <td class="a4-toc-fac-name">${this.escapeHtml(g.facility)}</td>
             <td class="a4-toc-num">${g.rooms.size}室</td>
-            <td class="a4-toc-num">${g.rows.length}件</td>
+            <td class="a4-toc-num">${g.equipEntries}件</td>
             <td class="a4-toc-num">${g.units}台</td>
             <td class="a4-toc-range">${noRangeStr}</td>
             <td class="a4-toc-check">□</td>
@@ -3264,7 +3338,7 @@ class HVACApp {
               <h2 class="a4-toc-title">TDR 空調設備 現場リスト【目次】</h2>
               <div class="a4-toc-div-badge ${divBadgeClass}">${this.escapeHtml(divBadgeText)}</div>
               <div class="a4-toc-submeta">
-                抽出条件: ${this.escapeHtml(ctx.conditionLabel)}　／　出力日: ${dateStr}
+                抽出条件: ${this.escapeHtml(ctx.conditionLabel)}　／　体裁: ${density === 'room_compact' ? '1部屋1行・省ページ' : '機器別展開'}　／　出力日: ${dateStr}
               </div>
             </div>
             <table class="a4-sign-box">
@@ -3283,7 +3357,7 @@ class HVACApp {
               <span class="a4-toc-kpi-val">${roomSet.size}室</span>
             </div>
             <div class="a4-toc-kpi-card">
-              <span class="a4-toc-kpi-label">点検項目行</span>
+              <span class="a4-toc-kpi-label">機器種別枠</span>
               <span class="a4-toc-kpi-val">${expRows.length}件</span>
             </div>
             <div class="a4-toc-kpi-card">
@@ -3301,11 +3375,11 @@ class HVACApp {
               <tr>
                 <th style="width:44px; text-align:center;">施設No</th>
                 <th>施設 / アトラクション名</th>
-                <th style="width:52px; text-align:right;">部屋数</th>
-                <th style="width:52px; text-align:right;">項目数</th>
-                <th style="width:56px; text-align:right;">総台数</th>
+                <th style="width:50px; text-align:right;">部屋数</th>
+                <th style="width:50px; text-align:right;">機種枠</th>
+                <th style="width:54px; text-align:right;">総台数</th>
                 <th style="width:92px; text-align:center;">本編 No.範囲</th>
-                <th style="width:44px; text-align:center;">精査</th>
+                <th style="width:42px; text-align:center;">精査</th>
               </tr>
             </thead>
             <tbody>
@@ -3344,28 +3418,47 @@ class HVACApp {
           }
         }
 
-        // 階層＋部屋名をメインに主役表示（同部屋連続時は軽くラベル補足）
+        // 階層＋部屋名を1行でコンパクト表示
         const floorBadge = r.floor ? `<span class="paper-floor-badge">${this.escapeHtml(r.floor)}</span>` : '';
         const locHtml = isNewRoom
           ? `<div class="paper-room-line">${floorBadge}<span class="paper-room-main">${this.escapeHtml(r.room || '-')}</span></div>`
-          : `<div class="paper-room-line is-cont">${floorBadge}<span class="paper-room-main">${this.escapeHtml(r.room || '-')}</span><span class="paper-cont-tag">(同室別機種)</span></div>`;
+          : `<div class="paper-room-line is-cont">${floorBadge}<span class="paper-room-main">${this.escapeHtml(r.room || '-')}</span><span class="paper-cont-tag">(同室)</span></div>`;
+
+        // 機器・台数表示（1部屋1行モード＝各機種にミニ□を付けて横並び / 展開モード＝コンパクトピル＋台数）
+        let equipCellHtml = '';
+        if (density === 'room_compact') {
+          const chips = r.equipItems.map(it => {
+            const itemDone = (checkMarkMode === 'sync') && it.completed;
+            const cntDisp = it.equipCount && it.equipCount !== '-' ? `<span class="paper-compact-num">${this.escapeHtml(it.equipCount)}</span>` : '';
+            return `<span class="paper-compact-chip ${it.typeGroup} ${itemDone ? 'is-done' : ''}"><span class="paper-mini-chk">${itemDone ? '☑' : '□'}</span>${this.escapeHtml(it.shortLabel)}${cntDisp ? ' ' + cntDisp : ''}</span>`;
+          }).join('');
+          equipCellHtml = `<div class="paper-compact-equip-list">${chips}</div>`;
+        } else {
+          const it = r.equipItems[0];
+          equipCellHtml = `
+            <div class="paper-equip-wrap">
+              <span class="paper-equip-pill ${it.typeGroup}">${this.escapeHtml(it.shortLabel)}</span>
+              <span class="paper-equip-count">${this.escapeHtml(it.equipCount)}</span>
+            </div>
+          `;
+        }
+
+        // 必要なもの / アクセス（「-」だけの無駄な行を省き、コンパクトに並べる）
+        const reqParts = [];
+        if (r.equipment) reqParts.push(`<span class="paper-req-gear">${this.escapeHtml(r.equipment)}</span>`);
+        if (r.access) reqParts.push(`<span class="paper-req-access">${this.escapeHtml(r.access)}</span>`);
+        const reqHtml = reqParts.length > 0 ? reqParts.join('') : '<span class="text-muted" style="color:#94a3b8;">-</span>';
+
+        const notesHtml = r.notes ? `<span class="paper-notes-text">${this.escapeHtml(r.notes)}</span>` : '';
 
         return `
           <tr class="${rowClasses}">
             <td class="col-chk"><span class="paper-checkbox ${isChecked ? 'checked' : ''}">${isChecked ? '✔' : ''}</span></td>
             <td class="col-no">${r.no}</td>
             <td class="col-loc">${locHtml}</td>
-            <td class="col-eqp">
-              <div class="paper-equip-wrap">
-                <span class="paper-equip-pill ${r.typeGroup}">${this.escapeHtml(r.equipType)}</span>
-                <span class="paper-equip-count">${this.escapeHtml(r.equipCount)}</span>
-              </div>
-            </td>
-            <td class="col-req">
-              <span class="paper-req-gear">${r.equipment ? this.escapeHtml(r.equipment) : '-'}</span>
-              ${r.access ? `<span class="paper-req-access">(${this.escapeHtml(r.access)})</span>` : ''}
-            </td>
-            <td class="col-nte"><span class="paper-notes-text">${this.escapeHtml(r.notes || '-')}</span></td>
+            <td class="col-eqp">${equipCellHtml}</td>
+            <td class="col-req">${reqHtml}</td>
+            <td class="col-nte">${notesHtml}</td>
             <td class="col-mem">${memoHtml}</td>
           </tr>
         `;
@@ -3383,18 +3476,18 @@ class HVACApp {
                     <span class="a4-fac-name">${this.escapeHtml(g.facility)}</span>
                     <span class="a4-fac-area-tag">[${this.escapeHtml(g.park)}] ${this.escapeHtml(g.area || '')}</span>
                   </div>
-                  <span class="a4-fac-count-tag">${g.rooms.size}部屋 / ${g.rows.length}項目 (計${g.units}台)</span>
+                  <span class="a4-fac-count-tag">${g.rooms.size}部屋 / ${g.equipEntries}枠 (計${g.units}台)</span>
                 </div>
               </th>
             </tr>
             <tr>
               <th class="col-chk">済</th>
               <th class="col-no">No</th>
-              <th class="col-loc">階層 / 部屋名（メイン）</th>
-              <th class="col-eqp">点検対象機器・台数</th>
+              <th class="col-loc">階層 / 部屋名</th>
+              <th class="col-eqp">${density === 'room_compact' ? '点検機器・台数 (個別□)' : '点検対象機器・台数'}</th>
               <th class="col-req">必要なもの / アクセス</th>
               <th class="col-nte">備考・特記事項</th>
-              <th class="col-mem">確認メモ</th>
+              <th class="col-mem">メモ</th>
             </tr>
           </thead>
           <tbody>
@@ -3421,7 +3514,7 @@ class HVACApp {
         </div>
 
         <div class="a4-summary-strip">
-          <span>対象合計: ${facGroups.length}施設 / ${roomSet.size}部屋 / ${expRows.length}機器 (計 ${totalUnits}台)</span>
+          <span>対象合計: ${facGroups.length}施設 / ${roomSet.size}部屋 / ${expRows.length}機種枠 (計 ${totalUnits}台)</span>
           <span>${checkMarkMode === 'sync' ? `現在完了: ${doneCount}件 / 未着手: ${expRows.length - doneCount}件` : '□ チェック欄空欄モード（紙記入用）'}</span>
         </div>
 
@@ -3435,10 +3528,12 @@ class HVACApp {
     const chkMode = document.getElementById('print-modal-check-select')?.value || 'blank';
     const tagFilter = document.getElementById('print-modal-tag-select')?.value || '';
     const keywordFilter = document.getElementById('print-modal-keyword-input')?.value || '';
+    const density = document.getElementById('print-modal-density-select')?.value || 'room_compact';
     const tocMode = document.getElementById('print-modal-toc-select')?.value || 'with_toc';
     const html = this.buildChecklistPrintHtml(src, chkMode, {
       tagFilter,
       keywordFilter,
+      density,
       includeToc: tocMode !== 'no_toc'
     });
 

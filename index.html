@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-6.png?v=8">
   <link rel="apple-touch-icon-precomposed" href="apple-touch-icon-6.png?v=8">
   <title>TDR空調設備 現場リスト管理</title>
-  <link rel="stylesheet" href="styles.css?v=33">
+  <link rel="stylesheet" href="styles.css?v=34">
   <!-- SheetJS (Excel出力用 CDN & フォールバック / asyncでオフライン起動をブロックしない) -->
   <script async src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
 </head>
@@ -1114,6 +1114,13 @@
             </select>
           </div>
           <div class="print-ctrl-row mt-2">
+            <label class="print-ctrl-label" for="print-modal-density-select">レイアウト:</label>
+            <select id="print-modal-density-select" class="form-select select-sm">
+              <option value="room_compact">📋 1部屋1行・省ページ高密度（枚数約1/3・推奨）</option>
+              <option value="equip_expanded">📑 機器ごとに行を分ける（詳細版）</option>
+            </select>
+          </div>
+          <div class="print-ctrl-row mt-2">
             <label class="print-ctrl-label" for="print-modal-toc-select">目次・体裁:</label>
             <select id="print-modal-toc-select" class="form-select select-sm">
               <option value="with_toc">📑 先頭に目次ページを付ける＋全頁番号（推奨）</option>
@@ -1229,13 +1236,13 @@
   <!-- QRコード生成ライブラリ (完全オフライン対応) -->
   <script src="qrcode.min.js"></script>
   <!-- マスターデータとアプリケーションスクリプト -->
-  <script src="master-data.js?v=33"></script>
-  <script src="app.js?v=33"></script>
+  <script src="master-data.js?v=34"></script>
+  <script src="app.js?v=34"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         try {
-          const reg = await navigator.serviceWorker.register('./service-worker.js?v=33', { updateViaCache: 'none' });
+          const reg = await navigator.serviceWorker.register('./service-worker.js?v=34', { updateViaCache: 'none' });
           if (reg && reg.update) reg.update();
         } catch (err) {
           console.warn('SW registration failed:', err);
