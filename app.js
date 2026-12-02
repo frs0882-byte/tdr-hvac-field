@@ -3367,7 +3367,7 @@ class HVACApp {
           </div>
 
           <div class="a4-toc-guide">
-            💡 <strong>ファイリング見方:</strong> 左端の <strong>[01][02]...</strong> は本編の各施設見出し番号と連動しています。印刷時は全ページ下部中央にページ番号が自動印字されます（施設が次頁へ跨ぐ場合は次頁先頭に施設名が再表示されます）。
+            💡 <strong>ファイリング仕様（左17mmパンチ穴余白付）:</strong> 左端の <strong>[01][02]...</strong> は本編の施設見出しと連動しています。全ページ下部にページ番号が入ります（施設跨ぎ時は次頁先頭に施設名を自動再表示）。
           </div>
 
           <table class="a4-toc-table">
@@ -3451,10 +3451,18 @@ class HVACApp {
 
         const notesHtml = r.notes ? `<span class="paper-notes-text">${this.escapeHtml(r.notes)}</span>` : '';
 
+        // 済セル表示（デフォルト 'blank' は□なしの枠のみ記入用、'box' で□付、'sync' で完了✔反映）
+        let checkCellHtml = '';
+        if (checkMarkMode === 'sync') {
+          checkCellHtml = isChecked ? '<span class="paper-check-done-mark">✔</span>' : '';
+        } else if (checkMarkMode === 'box') {
+          checkCellHtml = '<span class="paper-checkbox"></span>';
+        }
+
         return `
           <tr class="${rowClasses}">
-            <td class="col-chk"><span class="paper-checkbox ${isChecked ? 'checked' : ''}">${isChecked ? '✔' : ''}</span></td>
             <td class="col-no">${r.no}</td>
+            <td class="col-chk">${checkCellHtml}</td>
             <td class="col-loc">${locHtml}</td>
             <td class="col-eqp">${equipCellHtml}</td>
             <td class="col-req">${reqHtml}</td>
@@ -3466,6 +3474,15 @@ class HVACApp {
 
       return `
         <table class="a4-print-table">
+          <colgroup>
+            <col class="col-no">
+            <col class="col-chk">
+            <col class="col-loc">
+            <col class="col-eqp">
+            <col class="col-req">
+            <col class="col-nte">
+            <col class="col-mem">
+          </colgroup>
           <thead>
             <tr class="a4-facility-group-row">
               <th colspan="7">
@@ -3481,8 +3498,8 @@ class HVACApp {
               </th>
             </tr>
             <tr>
-              <th class="col-chk">済</th>
               <th class="col-no">No</th>
+              <th class="col-chk">済</th>
               <th class="col-loc">階層 / 部屋名</th>
               <th class="col-eqp">${density === 'room_compact' ? '点検機器・台数 (個別□)' : '点検対象機器・台数'}</th>
               <th class="col-req">必要なもの / アクセス</th>
@@ -3515,7 +3532,7 @@ class HVACApp {
 
         <div class="a4-summary-strip">
           <span>対象合計: ${facGroups.length}施設 / ${roomSet.size}部屋 / ${expRows.length}機種枠 (計 ${totalUnits}台)</span>
-          <span>${checkMarkMode === 'sync' ? `現在完了: ${doneCount}件 / 未着手: ${expRows.length - doneCount}件` : '□ チェック欄空欄モード（紙記入用）'}</span>
+          <span>${checkMarkMode === 'sync' ? `現在完了: ${doneCount}件 / 未着手: ${expRows.length - doneCount}件` : '左綴じ17mm余白 / 枠内直接記入'}</span>
         </div>
 
         ${tablesHtml}

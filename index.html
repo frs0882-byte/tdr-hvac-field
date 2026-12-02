@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-6.png?v=8">
   <link rel="apple-touch-icon-precomposed" href="apple-touch-icon-6.png?v=8">
   <title>TDR空調設備 現場リスト管理</title>
-  <link rel="stylesheet" href="styles.css?v=34">
+  <link rel="stylesheet" href="styles.css?v=35">
   <!-- SheetJS (Excel出力用 CDN & フォールバック / asyncでオフライン起動をブロックしない) -->
   <script async src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
 </head>
@@ -1109,7 +1109,8 @@
           <div class="print-ctrl-row mt-2">
             <label class="print-ctrl-label" for="print-modal-check-select">チェック欄:</label>
             <select id="print-modal-check-select" class="form-select select-sm">
-              <option value="blank">□ すべて空欄（紙で新規記入用）</option>
+              <option value="blank">枠のみ空欄（□なし・省スペース推奨）</option>
+              <option value="box">□ マーク付き（手書き用ボックス印字）</option>
               <option value="sync">☑ ツールの完了状況を反映</option>
             </select>
           </div>
@@ -1236,13 +1237,13 @@
   <!-- QRコード生成ライブラリ (完全オフライン対応) -->
   <script src="qrcode.min.js"></script>
   <!-- マスターデータとアプリケーションスクリプト -->
-  <script src="master-data.js?v=34"></script>
-  <script src="app.js?v=34"></script>
+  <script src="master-data.js?v=35"></script>
+  <script src="app.js?v=35"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         try {
-          const reg = await navigator.serviceWorker.register('./service-worker.js?v=34', { updateViaCache: 'none' });
+          const reg = await navigator.serviceWorker.register('./service-worker.js?v=35', { updateViaCache: 'none' });
           if (reg && reg.update) reg.update();
         } catch (err) {
           console.warn('SW registration failed:', err);
