@@ -2511,16 +2511,18 @@ body {
 }
 
 .check-room-title-wrap {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 5px;
+  display: block;
   min-width: 0;
   flex: 1;
+  line-height: 1.28;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .check-floor-badge {
   display: inline-block;
+  vertical-align: 1px;
+  margin-right: 5px;
   font-size: 10px;
   font-weight: 700;
   color: #7dd3fc;
@@ -2528,12 +2530,12 @@ body {
   border: 1px solid rgba(56, 189, 248, 0.3);
   padding: 0 4px;
   border-radius: 3px;
-  line-height: 1.45;
+  line-height: 1.4;
   white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .check-room-title {
+  display: inline;
   font-size: 13.5px;
   font-weight: 700;
   color: #ffffff;
@@ -3651,17 +3653,18 @@ body {
   color: #ffffff;
 }
 
-/* 階層・部屋名メイン表示（1行に収まりやすく高密度化） */
+/* 階層・部屋名メイン表示（インライン流し込みで階層だけの行浮き・無駄な折り返しを防止） */
 .paper-room-line {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 3px;
-  line-height: 1.2;
+  display: block;
+  line-height: 1.22;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .paper-floor-badge {
   display: inline-block;
+  vertical-align: 0.5px;
+  margin-right: 3px;
   background: #f1f5f9;
   border: 1px solid #94a3b8;
   color: #1e293b;
@@ -3670,9 +3673,11 @@ body {
   padding: 0 3px;
   border-radius: 2px;
   white-space: nowrap;
+  line-height: 1.22;
 }
 
 .paper-room-main {
+  display: inline;
   font-size: 8.3pt;
   font-weight: 800;
   color: #0f172a;
@@ -3685,6 +3690,8 @@ body {
 }
 
 .paper-cont-tag {
+  display: inline-block;
+  margin-left: 3px;
   font-size: 6.5pt;
   color: #64748b;
   font-weight: 600;
