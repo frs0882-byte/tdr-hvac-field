@@ -2133,7 +2133,7 @@ class HVACApp {
     if (flr > 0) pills.push(`<span class="stat-pill">床置: ${flr}台</span>`);
     if (ceil > 0) pills.push(`<span class="stat-pill">天吊: ${ceil}台</span>`);
     if (wall > 0) pills.push(`<span class="stat-pill">壁掛: ${wall}台</span>`);
-    if (duct > 0) pills.push(`<span class="stat-pill">ダクト: ${duct}台</span>`);
+    if (duct > 0) pills.push(`<span class="stat-pill">隠蔽ダクト: ${duct}台</span>`);
     if (pacOth > 0) pills.push(`<span class="stat-pill">他PAC: ${pacOth}台</span>`);
     if (pacUnk > 0) pills.push(`<span class="stat-pill">確認中: ${pacUnk}台</span>`);
     if (hex > 0) pills.push(`<span class="stat-pill">🔄 全熱: ${hex}台</span>`);
@@ -2291,7 +2291,7 @@ class HVACApp {
     if (subs.floor > 0) { unitBadges.push(`<span class="badge-unit badge-pac-floor">❄️ 床置:${subs.floor}</span>`); hasPacSub = true; }
     if (subs.ceiling > 0) { unitBadges.push(`<span class="badge-unit badge-pac-ceil">❄️ 天吊:${subs.ceiling}</span>`); hasPacSub = true; }
     if (subs.wall > 0) { unitBadges.push(`<span class="badge-unit badge-pac-wall">❄️ 壁掛:${subs.wall}</span>`); hasPacSub = true; }
-    if (subs.duct > 0) { unitBadges.push(`<span class="badge-unit badge-pac-duct">❄️ ダクト:${subs.duct}</span>`); hasPacSub = true; }
+    if (subs.duct > 0) { unitBadges.push(`<span class="badge-unit badge-pac-duct">❄️ 隠蔽ダクト:${subs.duct}</span>`); hasPacSub = true; }
     if (subs.other > 0) { unitBadges.push(`<span class="badge-unit badge-pac-other">❄️ 他PAC:${subs.other}</span>`); hasPacSub = true; }
     if (subs.unknown > 0) { unitBadges.push(`<span class="badge-unit badge-pac-unk">❄️ 確認中:${subs.unknown}</span>`); hasPacSub = true; }
     if (!hasPacSub && pac > 0) {
@@ -2836,7 +2836,7 @@ class HVACApp {
     if (mode === 'room_summary') {
       const headers = [
         'No', '作業状況', '完了日時', 'パーク', 'エリア', '施設/アトラクション', '階層', '部屋名',
-        '合計台数', '天カセ', '床置き', '天吊り', '壁掛け', 'ダクト', '他PAC', '確認中', '全熱(HEX)', 'FCU', 'その他機器',
+        '合計台数', '天カセ', '床置き', '天吊り', '壁掛け', '隠蔽ダクト', '他PAC', '確認中', '全熱(HEX)', 'FCU', 'その他機器',
         '作業に必要なもの', 'アクセス方法', 'フィルター仕様', '機番・系統', '特記事項'
       ];
       const rows = records.map((r, idx) => {
@@ -2874,7 +2874,7 @@ class HVACApp {
     if (mode === 'facility_summary') {
       const headers = [
         'No', 'パーク', 'エリア', '施設/アトラクション', '階層',
-        '登録部屋数', '空調機合計', '天カセ計', '床置き計', '天吊り計', '壁掛け計', 'ダクト計', '他PAC計', '確認中計', '全熱(HEX)計', 'FCU計',
+        '登録部屋数', '空調機合計', '天カセ計', '床置き計', '天吊り計', '壁掛け計', '隠蔽ダクト計', '他PAC計', '確認中計', '全熱(HEX)計', 'FCU計',
         '対象部屋一覧', '必要機材まとめ'
       ];
       const map = new Map();
@@ -3174,7 +3174,7 @@ class HVACApp {
       floor: '床置',
       ceiling: '天吊',
       wall: '壁掛',
-      duct: 'ダクト',
+      duct: '隠蔽ダクト',
       other_pac: '他PAC',
       unknown_pac: '確認中',
       pac: 'PAC',
@@ -3320,7 +3320,7 @@ class HVACApp {
               </tr>
             `;
           }
-          const noRangeStr = g.startNo === g.endNo ? `No.${g.startNo}` : `No.${g.startNo} 〜 ${g.endNo}`;
+          const noRangeStr = g.startNo === g.endNo ? `No.${g.startNo}` : `No.${g.startNo}〜${g.endNo}`;
           return `
             ${areaRowHtml}
             <tr>
@@ -3329,7 +3329,10 @@ class HVACApp {
               <td class="a4-toc-num">${g.rooms.size}室</td>
               <td class="a4-toc-num">${g.equipEntries}件</td>
               <td class="a4-toc-num">${g.units}台</td>
-              <td class="a4-toc-range">${noRangeStr}</td>
+              <td class="a4-toc-range">
+                <div class="a4-toc-page-main"><!--TOC_PAGE_FULL_${g.index}--></div>
+                <div class="a4-toc-no-sub">(${noRangeStr})</div>
+              </td>
               <td class="a4-toc-check">□</td>
             </tr>
           `;
@@ -3347,7 +3350,7 @@ class HVACApp {
               </div>
               <table class="a4-sign-box">
                 <tr><th>会議/確認日</th><th>担当班 / 確認者</th><th>総ページ</th></tr>
-                <tr><td>　/　/</td><td></td><td>全　　P</td></tr>
+                <tr><td>　/　/</td><td></td><td>全 <!--TOC_TOTAL_PAGES--> P</td></tr>
               </table>
             </div>
 
@@ -3371,7 +3374,7 @@ class HVACApp {
             </div>
 
             <div class="a4-toc-guide">
-              💡 <strong>ファイリング仕様（左17mmパンチ穴余白付）:</strong> 左端の <strong>[01][02]...</strong> は本編の施設見出しと連動しています。全ページ下部にページ番号が入ります（施設跨ぎ時は次頁先頭に施設名を自動再表示）。
+              💡 <strong>ファイリング仕様（左17mmパンチ穴余白付）:</strong> 左端の <strong>[01][02]...</strong> は本編の施設見出しと連動。右の <strong>P.数字</strong> は掲載ページ（下のカッコ内は本編No.範囲）です。
             </div>
 
             <table class="a4-toc-table">
@@ -3382,7 +3385,7 @@ class HVACApp {
                   <th style="width:50px; text-align:right;">部屋数</th>
                   <th style="width:50px; text-align:right;">機種枠</th>
                   <th style="width:54px; text-align:right;">総台数</th>
-                  <th style="width:92px; text-align:center;">本編 No.範囲</th>
+                  <th style="width:104px; text-align:center;">ページ / (No.)</th>
                   <th style="width:42px; text-align:center;">精査</th>
                 </tr>
               </thead>
@@ -3406,7 +3409,7 @@ class HVACApp {
           </div>
         `;
       } else {
-        // 2列または3列の超省スペース1ページ収容目次
+        // 2列または3列の超省スペース1ページ収容目次（メイン＝ページ番号＋サブ＝小さくNo.）
         let lastTocAreaKey = null;
         const colItemsHtml = facGroups.map(g => {
           const facNoStr = String(g.index).padStart(2, '0');
@@ -3424,7 +3427,10 @@ class HVACApp {
               <span class="a4-toc-col-no">${facNoStr}</span>
               <span class="a4-toc-col-name">${this.escapeHtml(g.facility)}</span>
               <span class="a4-toc-col-stat">${statText}</span>
-              <span class="a4-toc-col-rng">${noRangeShort}</span>
+              <span class="a4-toc-col-loc">
+                <span class="a4-toc-col-page"><!--TOC_PAGE_SHORT_${g.index}--></span>
+                <span class="a4-toc-col-subno">No.${noRangeShort}</span>
+              </span>
             </div>
           `;
         }).join('');
@@ -3436,12 +3442,12 @@ class HVACApp {
                 <h2 class="a4-toc-title">TDR 空調設備 現場リスト【目次】</h2>
                 <div class="a4-toc-div-badge ${divBadgeClass}">${this.escapeHtml(divBadgeText)}</div>
                 <div class="a4-toc-submeta">
-                  条件: ${this.escapeHtml(ctx.conditionLabel)} ／ 左番号[01]〜＝本編見出し番号・右端数字＝本編No.範囲（左17mm綴じ余白） ／ 出力日: ${dateStr}
+                  条件: ${this.escapeHtml(ctx.conditionLabel)} ／ 左[01]〜＝施設番号・右太字 P.＝掲載ページ (小字＝No.)（左17mm綴じ余白） ／ 出力日: ${dateStr}
                 </div>
               </div>
               <table class="a4-sign-box">
                 <tr><th>確認日</th><th>担当</th><th>総頁</th></tr>
-                <tr><td> / /</td><td></td><td>全　P</td></tr>
+                <tr><td> / /</td><td></td><td>全 <!--TOC_TOTAL_PAGES--> P</td></tr>
               </table>
             </div>
 
@@ -3450,7 +3456,7 @@ class HVACApp {
               <span>部屋: <strong>${roomSet.size}室</strong></span>
               <span>機種枠: <strong>${expRows.length}件</strong></span>
               <span>空調機総数: <strong>${totalUnits}台</strong></span>
-              <span>体裁: <strong>${tocCols}列索引</strong></span>
+              <span>総頁: <strong>全 <!--TOC_TOTAL_PAGES--> P (${tocCols}列)</strong></span>
             </div>
 
             <div class="a4-toc-columns cols-${tocCols}">
@@ -3586,7 +3592,7 @@ class HVACApp {
       `;
     }).join('');
 
-    return `
+    const rawHtml = `
       ${tocHtml}
       <div class="a4-checklist-body-section">
         <div class="a4-sheet-header">
@@ -3610,6 +3616,104 @@ class HVACApp {
         ${tablesHtml}
       </div>
     `;
+
+    return includeToc ? this.applyTocPageNumbersToHtml(rawHtml, facGroups.length) : rawHtml;
+  }
+
+  // A4縦印刷時(@page 187mm×277mm)の実際ページ割りをオフスクリーン実測し、目次の掲載ページ＆総頁数を埋め込む
+  applyTocPageNumbersToHtml(rawHtml, facCount) {
+    const fillFallback = (html) => {
+      let out = html.replace(/<!--TOC_TOTAL_PAGES-->/g, '　');
+      for (let i = 1; i <= facCount; i++) {
+        out = out.replace(new RegExp(`<!--TOC_PAGE_FULL_${i}-->`, 'g'), '-')
+                 .replace(new RegExp(`<!--TOC_PAGE_SHORT_${i}-->`, 'g'), '-');
+      }
+      return out;
+    };
+
+    if (typeof document === 'undefined' || !document.body) {
+      return fillFallback(rawHtml);
+    }
+
+    const sandbox = document.createElement('div');
+    sandbox.className = 'a4-portrait-sheet a4-measure-sandbox';
+    sandbox.innerHTML = `<div class="js-a4-ruler" style="height:277mm;width:10mm;position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;"></div>${rawHtml}`;
+    document.body.appendChild(sandbox);
+
+    try {
+      const ruler = sandbox.querySelector('.js-a4-ruler');
+      const measuredPageH = ruler ? ruler.getBoundingClientRect().height : 0;
+      const pageHeightPx = measuredPageH > 100 ? measuredPageH : 1046.9;
+      const usableHeight = pageHeightPx - 2;
+
+      const tocEl = sandbox.querySelector('.a4-toc-page');
+      const tocH = tocEl ? tocEl.getBoundingClientRect().height : 0;
+      const tocPages = tocEl ? Math.max(1, Math.ceil((tocH - 1.5) / usableHeight)) : 0;
+
+      const bodySection = sandbox.querySelector('.a4-checklist-body-section');
+      const tables = Array.from(sandbox.querySelectorAll('.a4-checklist-body-section .a4-print-table'));
+
+      let curPage = tocPages + 1;
+      let yCursor = 0;
+      if (bodySection && tables.length > 0) {
+        const bodyTop = bodySection.getBoundingClientRect().top;
+        const firstTableTop = tables[0].getBoundingClientRect().top;
+        yCursor = Math.max(0, firstTableTop - bodyTop);
+      }
+
+      const pageRanges = [];
+      tables.forEach((tbl) => {
+        const theadEl = tbl.querySelector('thead');
+        const theadH = theadEl ? theadEl.getBoundingClientRect().height : 0;
+        const rows = Array.from(tbl.querySelectorAll('tbody tr'));
+        const firstRowH = rows.length > 0 ? rows[0].getBoundingClientRect().height : 0;
+
+        // 施設バナー(thead)＋最初の1行が現在ページの残りに入らない場合は次ページへ送る
+        if (yCursor > 0 && (yCursor + theadH + firstRowH > usableHeight)) {
+          curPage++;
+          yCursor = 0;
+        }
+
+        const startPage = curPage;
+        yCursor += theadH;
+
+        rows.forEach((tr) => {
+          const rH = tr.getBoundingClientRect().height;
+          if (yCursor > theadH + 0.5 && (yCursor + rH > usableHeight)) {
+            curPage++;
+            // 次ページ先頭に thead が自動再表示される分を消費
+            yCursor = theadH + rH;
+          } else {
+            yCursor += rH;
+          }
+        });
+
+        const endPage = curPage;
+        pageRanges.push({ startPage, endPage });
+
+        const mb = parseFloat(window.getComputedStyle(tbl).marginBottom || '5') || 5;
+        yCursor += mb;
+      });
+
+      const totalPages = tables.length > 0 ? curPage : Math.max(1, tocPages);
+
+      let outHtml = rawHtml.replace(/<!--TOC_TOTAL_PAGES-->/g, String(totalPages));
+      for (let i = 0; i < facCount; i++) {
+        const idx = i + 1;
+        const rng = pageRanges[i];
+        const fullText = !rng ? '-' : (rng.startPage === rng.endPage ? `P.${rng.startPage}` : `P.${rng.startPage}〜${rng.endPage}`);
+        const shortText = !rng ? '-' : (rng.startPage === rng.endPage ? `P.${rng.startPage}` : `P.${rng.startPage}-${rng.endPage}`);
+        outHtml = outHtml
+          .replace(new RegExp(`<!--TOC_PAGE_FULL_${idx}-->`, 'g'), fullText)
+          .replace(new RegExp(`<!--TOC_PAGE_SHORT_${idx}-->`, 'g'), shortText);
+      }
+      return outHtml;
+    } catch (err) {
+      console.warn('TOC page measurement failed:', err);
+      return fillFallback(rawHtml);
+    } finally {
+      sandbox.remove();
+    }
   }
 
   renderChecklistPrintPreview() {
@@ -4088,7 +4192,7 @@ class HVACApp {
       const summaryParts = [];
       if (pacSubtypes.wall > 0) summaryParts.push(`PAC壁掛:${pacSubtypes.wall}`);
       if (pacSubtypes.floor > 0) summaryParts.push(`PAC床置:${pacSubtypes.floor}`);
-      if (pacSubtypes.duct > 0) summaryParts.push(`PACダクト:${pacSubtypes.duct}`);
+      if (pacSubtypes.duct > 0) summaryParts.push(`PAC隠蔽ダクト:${pacSubtypes.duct}`);
       if (pacSubtypes.unknown > 0) summaryParts.push(`PAC確認中:${pacSubtypes.unknown}`);
       if (hexCount > 0) summaryParts.push(`全熱:${hexCount}`);
       if (fcuCount > 0) summaryParts.push(`FCU:${fcuCount}`);
