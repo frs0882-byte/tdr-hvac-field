@@ -2861,12 +2861,12 @@ class HVACApp {
     const filterUnit = overrideFilterUnit !== null ? overrideFilterUnit : ctx.filterUnitType;
     const checkMode = overrideCheckMode || document.getElementById('export-check-mark-mode')?.value || 'blank';
 
-    // ⑤ 作業チェック表（A4縦・紙＆スプレッドシートチェック欄付・部屋名の右に済列・フィルター仕様なし）
+    // ⑤ 作業チェック表（A4縦・紙＆スプレッドシートチェック欄付・点検機器/台数の右に済列・フィルター仕様なし）
     if (mode === 'checklist_print') {
       const exp = this.getExpandedRows(records, filterUnit);
       const headers = [
-        'No', '施設/アトラクション', '階層', '部屋名', '済',
-        '点検対象機器', '台数', 'RMP/申請', '必要なもの', 'アクセス方法', '備考・特記事項', '現場メモ / 作業日時', 'パーク', 'エリア'
+        'No', '施設/アトラクション', '階層', '部屋名',
+        '点検対象機器', '台数', '済', 'RMP/申請', '必要なもの', 'アクセス方法', '備考・特記事項', '現場メモ / 作業日時', 'パーク', 'エリア'
       ];
       const rows = exp.map(r => {
         const isChecked = (checkMode === 'sync') && r.completed;
@@ -2889,9 +2889,9 @@ class HVACApp {
           r.facility || '-',
           r.floor || '-',
           r.room || '-',
-          isChecked ? '☑' : '□',
           r.equipType,
           r.equipCount,
+          isChecked ? '☑' : '□',
           fl.join(' / ') || '-',
           r.equipment || '-',
           r.access || '-',
@@ -2902,10 +2902,10 @@ class HVACApp {
         ];
       });
       const colWidths = [
-        { wch: 5 }, { wch: 24 }, { wch: 7 }, { wch: 22 }, { wch: 5 },
-        { wch: 20 }, { wch: 8 }, { wch: 16 }, { wch: 22 }, { wch: 20 }, { wch: 26 }, { wch: 16 }, { wch: 7 }, { wch: 18 }
+        { wch: 5 }, { wch: 24 }, { wch: 7 }, { wch: 22 },
+        { wch: 20 }, { wch: 8 }, { wch: 5 }, { wch: 16 }, { wch: 22 }, { wch: 20 }, { wch: 26 }, { wch: 16 }, { wch: 7 }, { wch: 18 }
       ];
-      return { sheetName: '⑤作業チェック表', title: '☑️ ⑤ 作業チェック表 (部屋名右に済欄 / A4縦用)', headers, rows, colWidths };
+      return { sheetName: '⑤作業チェック表', title: '☑️ ⑤ 作業チェック表 (機器・台数右に済欄 / A4縦用)', headers, rows, colWidths };
     }
 
     // ① 機器別詳細リスト（22列・作業状況＆RMP/申請列付）
@@ -3135,14 +3135,14 @@ class HVACApp {
           }
           if (this.exportSheetMode === 'checklist_print') {
             if (idx === 4) {
-              const isChk = val === '☑';
-              return `<td style="text-align:center; font-size:15px; font-weight:800; color:${isChk ? '#34d399' : '#e2e8f0'};">${val}</td>`;
-            }
-            if (idx === 5) {
               if (val.includes('全熱')) return `<td class="preview-cell-hex">🔴 ${val}</td>`;
               return `<td style="color:#38bdf8; font-weight:700;">${val}</td>`;
             }
-            if (idx === 6) return `<td style="text-align:center; color:#fbbf24; font-weight:700; white-space:nowrap;">${val}</td>`;
+            if (idx === 5) return `<td style="text-align:center; color:#fbbf24; font-weight:700; white-space:nowrap;">${val}</td>`;
+            if (idx === 6) {
+              const isChk = val === '☑';
+              return `<td style="text-align:center; font-size:15px; font-weight:800; color:${isChk ? '#34d399' : '#e2e8f0'};">${val}</td>`;
+            }
             if (idx === 8) return `<td style="color:#fb923c; font-weight:600;">${val}</td>`;
           }
           if (idx === 8 && this.exportSheetMode === 'expanded') {
@@ -3667,8 +3667,8 @@ class HVACApp {
           <tr class="${rowClasses}">
             <td class="col-no">${r.no}</td>
             <td class="col-loc">${locHtml}</td>
-            <td class="col-chk">${checkCellHtml}</td>
             <td class="col-eqp">${equipCellHtml}</td>
+            <td class="col-chk">${checkCellHtml}</td>
             <td class="col-req">${reqHtml}</td>
             <td class="col-nte">${notesHtml}</td>
           </tr>
@@ -3680,8 +3680,8 @@ class HVACApp {
           <colgroup>
             <col class="col-no">
             <col class="col-loc">
-            <col class="col-chk">
             <col class="col-eqp">
+            <col class="col-chk">
             <col class="col-req">
             <col class="col-nte">
           </colgroup>
@@ -3702,8 +3702,8 @@ class HVACApp {
             <tr>
               <th class="col-no">No</th>
               <th class="col-loc">階層 / 部屋名</th>
-              <th class="col-chk">済</th>
               <th class="col-eqp">${density === 'room_compact' ? '点検機器・台数 (個別□)' : '点検対象機器・台数'}</th>
+              <th class="col-chk">済</th>
               <th class="col-req">必要なもの / アクセス</th>
               <th class="col-nte">備考・特記事項</th>
             </tr>
