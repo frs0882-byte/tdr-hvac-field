@@ -3721,11 +3721,22 @@ body {
 }
 
 .paper-compact-chip.pac { border-color: #0f766e; color: #0f766e; }
-.paper-compact-chip.hex { border-color: #0369a1; color: #0369a1; }
+.paper-compact-chip.hex {
+  border: 1.4px solid #dc2626;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 800;
+}
+.paper-compact-chip.hex .paper-compact-num { color: #7f1d1d; }
 .paper-compact-chip.fcu { border-color: #7c3aed; color: #6d28d9; }
 .paper-compact-chip.duct { border-color: #b45309; color: #b45309; }
 .paper-compact-chip.other { border-color: #475569; color: #334155; }
 .paper-compact-chip.is-done { background: #ecfdf5; border-color: #059669; color: #047857; }
+.paper-compact-chip.hex.is-done {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
 
 .paper-mini-chk {
   font-size: 7.5pt;
@@ -3763,7 +3774,12 @@ body {
 }
 
 .paper-equip-pill.pac { border-color: #0f766e; color: #0f766e; }
-.paper-equip-pill.hex { border-color: #0369a1; color: #0369a1; }
+.paper-equip-pill.hex {
+  border: 1.4px solid #dc2626;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 800;
+}
 .paper-equip-pill.fcu { border-color: #7c3aed; color: #6d28d9; }
 .paper-equip-pill.duct { border-color: #b45309; color: #b45309; }
 
@@ -4086,6 +4102,248 @@ body {
   flex: 1;
   min-height: 34px;
   font-size: 12.5px;
+}
+
+/* ==========================================================================
+   RMP（ライドモーションプロテクト）・事前申請 ＆ 全熱赤ハイライト (v42)
+   ========================================================================== */
+.status-flags-input-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .status-flags-input-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+.flag-toggle-group {
+  display: flex;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  padding: 3px;
+}
+
+.flag-toggle-btn {
+  flex: 1;
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.flag-toggle-btn.active {
+  background: rgba(51, 65, 85, 0.95);
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.5);
+}
+
+.flag-toggle-btn.is-yes-rmp.active {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  border-color: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.28);
+}
+
+.flag-toggle-btn.is-yes-permit.active {
+  background: rgba(168, 85, 247, 0.24);
+  color: #e9d5ff;
+  border-color: #a855f7;
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.28);
+}
+
+.flag-toggle-btn.is-no.active {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.5);
+}
+
+/* 一覧・作業チェック用 RMP / 事前申請バッジ */
+.badge-rmp-yes {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.badge-rmp-no {
+  background: rgba(100, 116, 139, 0.18);
+  color: #94a3b8;
+  border: 1px solid rgba(100, 116, 139, 0.3);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.badge-permit-yes {
+  background: rgba(168, 85, 247, 0.22);
+  color: #e9d5ff;
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.badge-permit-no {
+  background: rgba(100, 116, 139, 0.18);
+  color: #94a3b8;
+  border: 1px solid rgba(100, 116, 139, 0.3);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.check-tag-rmp {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  font-weight: 700;
+}
+
+.check-tag-permit {
+  background: rgba(168, 85, 247, 0.2);
+  color: #d8b4fe;
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  font-weight: 700;
+}
+
+.check-tag-rmp-no,
+.check-tag-permit-no {
+  background: rgba(100, 116, 139, 0.14);
+  color: #94a3b8;
+  border: 1px solid rgba(100, 116, 139, 0.25);
+}
+
+/* 印刷表内 RMP・事前申請ピル */
+.paper-flag-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+
+.paper-badge-rmp {
+  display: inline-block;
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #dc2626;
+  border-radius: 2.5px;
+  padding: 0 3px;
+  font-size: 6.4pt;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.paper-badge-permit {
+  display: inline-block;
+  background: #f3e8ff;
+  color: #7e22ce;
+  border: 1px solid #9333ea;
+  border-radius: 2.5px;
+  padding: 0 3px;
+  font-size: 6.4pt;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* 表プレビュー用 全熱赤色ハイライト */
+.preview-cell-hex {
+  color: #fecaca !important;
+  background: rgba(220, 38, 38, 0.22) !important;
+  font-weight: 800 !important;
+}
+
+/* 一括設定トリガーボタン＆モーダル内リスト */
+.btn-bulk-status-trigger {
+  border-color: rgba(245, 158, 11, 0.45) !important;
+  background: rgba(245, 158, 11, 0.1) !important;
+  color: #fde68a !important;
+  font-weight: 700;
+}
+
+.bulk-fac-group-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  margin-top: 6px;
+  background: rgba(14, 165, 233, 0.15);
+  border-left: 3px solid #38bdf8;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #e0f2fe;
+}
+
+.bulk-fac-group-hd:first-child {
+  margin-top: 0;
+}
+
+.bulk-fac-toggle-btn {
+  appearance: none;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bulk-room-memo-hint {
+  display: block;
+  font-size: 10px;
+  color: #fbbf24;
+  margin-top: 1px;
+}
+
+.bulk-status-apply-panel {
+  width: 100%;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.bulk-apply-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bulk-apply-label {
+  min-width: 78px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.bulk-apply-row .form-select {
+  flex: 1;
 }
 
 

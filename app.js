@@ -50,10 +50,16 @@ class HVACApp {
       facility: [],
       floor: [],
       unitType: [],
-      equipment: []
+      equipment: [],
+      rmp: [],
+      permit: []
     };
     this.activeMultiFilterKey = null;
     this.tempMultiFilterSelected = [];
+
+    // RMP・事前申請 一括設定モーダル用状態
+    this.bulkStatusContext = 'list';
+    this.bulkStatusSelectedIds = new Set();
 
     // ユーザー自身が管理するキャプションデータ（初期デフォルトは全てなし・空配列）
     this.candidates = this.loadCandidates();
@@ -379,6 +385,8 @@ class HVACApp {
       filterSpec: document.getElementById('filter-spec-input')?.value || '',
       machineNo: document.getElementById('machine-no-input')?.value || '',
       notes: document.getElementById('notes-input')?.value || '',
+      rmpRequired: document.getElementById('rmp-required-input')?.value || '',
+      permitRequired: document.getElementById('permit-required-input')?.value || '',
       photos: {
         entrance: [...(this.currentPhotos.entrance || [])],
         room: [...(this.currentPhotos.room || [])],
@@ -388,13 +396,27 @@ class HVACApp {
     };
   }
 
+  // RMP / 事前申請 3択トグルボタンUI同期ヘルパー
+  setFlagToggleUI(inputId, groupId, value) {
+    const val = value || '';
+    const inp = document.getElementById(inputId);
+    if (inp) inp.value = val;
+    const grp = document.getElementById(groupId);
+    if (grp) {
+      grp.querySelectorAll('.flag-toggle-btn').forEach(btn => {
+        btn.classList.toggle('active', (btn.dataset.val || '') === val);
+      });
+    }
+  }
+
   isDraftMeaningful(draft) {
     if (!draft) return false;
     const hasText = [
       draft.area, draft.areaSelectVal, draft.areaManualVal,
       draft.facility, draft.facilitySelectVal, draft.facilityManualVal,
       draft.floor, draft.room, draft.access, draft.equipment,
-      draft.otherEquipment, draft.filterSpec, draft.machineNo, draft.notes
+      draft.otherEquipment, draft.filterSpec, draft.machineNo, draft.notes,
+      draft.rmpRequired, draft.permitRequired
     ].some(v => v && String(v).trim().length > 0 && v !== '__MANUAL__');
 
     const hasUnits = (draft.totalUnits || 0) > 0;
@@ -524,6 +546,8 @@ class HVACApp {
       setVal('filter-spec-input', targetDraft.filterSpec);
       setVal('machine-no-input', targetDraft.machineNo);
       setVal('notes-input', targetDraft.notes);
+      this.setFlagToggleUI('rmp-required-input', 'rmp-toggle-group', targetDraft.rmpRequired || '');
+      this.setFlagToggleUI('permit-required-input', 'permit-toggle-group', targetDraft.permitRequired || '');
 
       // ステッパー台数復元
       const subs = targetDraft.pacSubtypes || {};
@@ -649,6 +673,21 @@ class HVACApp {
           this.scheduleSaveDraft();
         });
       }
+    });
+
+    // RMP・事前申請 3択トグルボタン
+    [
+      { groupId: 'rmp-toggle-group', inputId: 'rmp-required-input' },
+      { groupId: 'permit-toggle-group', inputId: 'permit-required-input' }
+    ].forEach(({ groupId, inputId }) => {
+      const grp = document.getElementById(groupId);
+      if (!grp) return;
+      grp.querySelectorAll('.flag-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.setFlagToggleUI(inputId, groupId, btn.dataset.val || '');
+          this.scheduleSaveDraft();
+        });
+      });
     });
 
     // 入力クリアボタン（下書き消去）
@@ -874,6 +913,8 @@ class HVACApp {
       'filter-tag-select',
       'filter-photo-select',
       'filter-work-status-select',
+      'filter-rmp-select',
+      'filter-permit-select',
       'sort-order-select'
     ].forEach(id => {
       document.getElementById(id)?.addEventListener('change', () => {
@@ -896,7 +937,9 @@ class HVACApp {
         'filter-equipment-select',
         'filter-tag-select',
         'filter-photo-select',
-        'filter-work-status-select'
+        'filter-work-status-select',
+        'filter-rmp-select',
+        'filter-permit-select'
       ].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
@@ -956,7 +999,7 @@ class HVACApp {
       const tagSel = document.getElementById('check-tag-select');
       if (tagSel) tagSel.value = '';
       this.checkMultiFilters = {
-        park: [], area: [], facility: [], floor: [], unitType: [], equipment: []
+        park: [], area: [], facility: [], floor: [], unitType: [], equipment: [], rmp: [], permit: []
       };
       const sortEl = document.getElementById('check-sort-order');
       if (sortEl) sortEl.value = 'hierarchy';
@@ -1120,6 +1163,18 @@ class HVACApp {
         document.getElementById('photo-modal').classList.add('hidden');
       }
     });
+
+    // RMP・事前申請 一括設定モーダルイベント
+    document.getElementById('close-bulk-status-btn')?.addEventListener('click', () => this.closeBulkStatusModal());
+    document.getElementById('bulk-status-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'bulk-status-modal') this.closeBulkStatusModal();
+    });
+    document.getElementById('bulk-status-source-select')?.addEventListener('change', () => this.renderBulkStatusList(true));
+    document.getElementById('bulk-status-search-input')?.addEventListener('input', () => this.renderBulkStatusList(false));
+    document.getElementById('bulk-status-select-all-btn')?.addEventListener('click', () => this.selectAllBulkStatusItems(true));
+    document.getElementById('bulk-status-clear-all-btn')?.addEventListener('click', () => this.selectAllBulkStatusItems(false));
+    document.getElementById('bulk-status-pick-memo-rmp-btn')?.addEventListener('click', () => this.selectBulkMemoRmpItems());
+    document.getElementById('exec-bulk-status-btn')?.addEventListener('click', () => this.execBulkStatusUpdate());
 
     // 共有QRコードモーダル
     const openShareBtn = document.getElementById('open-share-qr-btn');
@@ -1563,6 +1618,7 @@ class HVACApp {
     const fullPath = `TDR > ${park} > ${area} > ${facility} > ${floor} > ${room}`;
     const now = new Date().toISOString();
 
+    const existingRec = this.editingId ? this.records.find(r => r.id === this.editingId) : null;
     const recordData = {
       id: this.editingId || 'rec_' + Date.now(),
       resort: 'TDR',
@@ -1586,13 +1642,18 @@ class HVACApp {
       machineNo: document.getElementById('machine-no-input').value.trim(),
       filterSpec: document.getElementById('filter-spec-input').value.trim(),
       notes: document.getElementById('notes-input').value.trim(),
+      rmpRequired: document.getElementById('rmp-required-input')?.value || '',
+      permitRequired: document.getElementById('permit-required-input')?.value || '',
+      completed: existingRec ? !!existingRec.completed : false,
+      completedEquip: existingRec?.completedEquip ? { ...existingRec.completedEquip } : undefined,
+      completedAt: existingRec?.completedAt || null,
       photos: {
         entrance: [...this.currentPhotos.entrance],
         room: [...this.currentPhotos.room],
         equipment: [...this.currentPhotos.equipment]
       },
       updatedAt: now,
-      createdAt: this.editingId ? (this.records.find(r => r.id === this.editingId)?.createdAt || now) : now
+      createdAt: existingRec?.createdAt || now
     };
 
     try {
@@ -1637,6 +1698,12 @@ class HVACApp {
       const el = document.getElementById(id);
       if (el) el.value = '';
     });
+
+    // 通常リセット時のみ RMP・事前申請 を未設定に戻す（連続入力時は施設と合わせて維持）
+    if (!keepContinuousFields) {
+      this.setFlagToggleUI('rmp-required-input', 'rmp-toggle-group', '');
+      this.setFlagToggleUI('permit-required-input', 'permit-toggle-group', '');
+    }
     
     // ステッパーリセット (PAC各形式・全熱・FCU)
     ['pac-cassette-count', 'pac-floor-count', 'pac-ceiling-count', 'pac-wall-count', 'pac-duct-count', 'pac-other-count', 'pac-unknown-count', 'hex-count', 'fcu-count'].forEach(id => {
@@ -1709,6 +1776,8 @@ class HVACApp {
     setVal('machine-no-input', rec.machineNo);
     setVal('filter-spec-input', rec.filterSpec);
     setVal('notes-input', rec.notes);
+    this.setFlagToggleUI('rmp-required-input', 'rmp-toggle-group', rec.rmpRequired || '');
+    this.setFlagToggleUI('permit-required-input', 'permit-toggle-group', rec.permitRequired || '');
 
     // 写真の復元
     const normalized = this.normalizePhotos(rec);
@@ -1767,6 +1836,8 @@ class HVACApp {
     document.getElementById('machine-no-input').value = rec.machineNo || '';
     document.getElementById('filter-spec-input').value = rec.filterSpec || '';
     document.getElementById('notes-input').value = rec.notes || '';
+    this.setFlagToggleUI('rmp-required-input', 'rmp-toggle-group', rec.rmpRequired || '');
+    this.setFlagToggleUI('permit-required-input', 'permit-toggle-group', rec.permitRequired || '');
 
     // 入口写真は引き継ぐ
     const normalized = this.normalizePhotos(rec);
@@ -1962,9 +2033,17 @@ class HVACApp {
       'filter-equipment-select',
       'filter-tag-select',
       'filter-photo-select',
-      'filter-work-status-select'
+      'filter-work-status-select',
+      'filter-rmp-select',
+      'filter-permit-select'
     ];
     return !!searchWord || filterIds.some(id => !!(document.getElementById(id)?.value));
+  }
+
+  recordMentionsRmp(r) {
+    if (!r) return false;
+    const txt = `${r.notes || ''} ${r.access || ''} ${r.equipment || ''}`.toLowerCase();
+    return txt.includes('rmp') || txt.includes('ライドモーション');
   }
 
   // フィルタ＆並べ替え適用済みレコード配列を取得
@@ -1982,10 +2061,21 @@ class HVACApp {
       const filterTag = options.ignoreTag ? '' : (document.getElementById('filter-tag-select')?.value || '');
       const filterPhoto = document.getElementById('filter-photo-select')?.value || '';
       const filterWorkStatus = document.getElementById('filter-work-status-select')?.value || '';
+      const filterRmp = document.getElementById('filter-rmp-select')?.value || '';
+      const filterPermit = document.getElementById('filter-permit-select')?.value || '';
 
       list = list.filter(r => {
         if (filterWorkStatus === 'pending' && r.completed) return false;
         if (filterWorkStatus === 'completed' && !r.completed) return false;
+
+        if (filterRmp === 'yes' && r.rmpRequired !== 'yes') return false;
+        if (filterRmp === 'no' && r.rmpRequired !== 'no') return false;
+        if (filterRmp === 'unset' && (r.rmpRequired === 'yes' || r.rmpRequired === 'no')) return false;
+        if (filterRmp === 'memo_rmp_unset' && (!this.recordMentionsRmp(r) || r.rmpRequired === 'yes')) return false;
+
+        if (filterPermit === 'yes' && r.permitRequired !== 'yes') return false;
+        if (filterPermit === 'no' && r.permitRequired !== 'no') return false;
+        if (filterPermit === 'unset' && (r.permitRequired === 'yes' || r.permitRequired === 'no')) return false;
 
         if (filterPark && r.park !== filterPark) return false;
         if (filterArea && r.area !== filterArea) return false;
@@ -2243,6 +2333,12 @@ class HVACApp {
       cardWorkClass = '';
     }
 
+    let flagBadgesHtml = '';
+    if (r.rmpRequired === 'yes') flagBadgesHtml += `<span class="badge-rmp-yes">🔒 RMP要</span>`;
+    else if (r.rmpRequired === 'no') flagBadgesHtml += `<span class="badge-rmp-no">RMP不要</span>`;
+    if (r.permitRequired === 'yes') flagBadgesHtml += `<span class="badge-permit-yes">📝 事前申請要</span>`;
+    else if (r.permitRequired === 'no') flagBadgesHtml += `<span class="badge-permit-no">申請不要</span>`;
+
     return `
       <div class="record-card ${cardWorkClass}">
         <div class="card-header-path">
@@ -2250,6 +2346,7 @@ class HVACApp {
             <span class="park-tag ${parkClass}">${r.park}</span>
             <span class="area-tag">${this.escapeHtml(r.area || 'エリア未設定')}</span>
             ${workBadge}
+            ${flagBadgesHtml}
           </div>
           <div class="facility-title">${this.escapeHtml(r.facility || '施設未設定')}</div>
           <div class="room-highlight">📍 ${r.floor ? `${this.escapeHtml(r.floor)} / ` : ''}${this.escapeHtml(r.room)}</div>
@@ -2746,6 +2843,8 @@ class HVACApp {
           filterSpec: r.filterSpec || '',
           machineNo: r.machineNo || '',
           notes: r.notes || '',
+          rmpRequired: r.rmpRequired || '',
+          permitRequired: r.permitRequired || '',
           fullPath: r.fullPath,
           createdAt: r.createdAt
         });
@@ -2762,12 +2861,12 @@ class HVACApp {
     const filterUnit = overrideFilterUnit !== null ? overrideFilterUnit : ctx.filterUnitType;
     const checkMode = overrideCheckMode || document.getElementById('export-check-mark-mode')?.value || 'blank';
 
-    // ⑤ 作業チェック表（A4縦・紙＆スプレッドシートチェック欄付・施設と部屋名メイン・フィルター仕様なし）
+    // ⑤ 作業チェック表（A4縦・紙＆スプレッドシートチェック欄付・部屋名の右に済列・フィルター仕様なし）
     if (mode === 'checklist_print') {
       const exp = this.getExpandedRows(records, filterUnit);
       const headers = [
-        '済', 'No', '施設/アトラクション', '階層', '部屋名',
-        '点検対象機器', '台数', '必要なもの', 'アクセス方法', '備考・特記事項', '現場メモ / 作業日時', 'パーク', 'エリア'
+        'No', '施設/アトラクション', '階層', '部屋名', '済',
+        '点検対象機器', '台数', 'RMP/申請', '必要なもの', 'アクセス方法', '備考・特記事項', '現場メモ / 作業日時', 'パーク', 'エリア'
       ];
       const rows = exp.map(r => {
         const isChecked = (checkMode === 'sync') && r.completed;
@@ -2780,14 +2879,20 @@ class HVACApp {
             memoCell = '済';
           }
         }
+        const fl = [];
+        if (r.rmpRequired === 'yes') fl.push('RMP要');
+        else if (r.rmpRequired === 'no') fl.push('RMP不要');
+        if (r.permitRequired === 'yes') fl.push('事前申請要');
+        else if (r.permitRequired === 'no') fl.push('申請不要');
         return [
-          isChecked ? '☑' : '□',
           r.no,
           r.facility || '-',
           r.floor || '-',
           r.room || '-',
+          isChecked ? '☑' : '□',
           r.equipType,
           r.equipCount,
+          fl.join(' / ') || '-',
           r.equipment || '-',
           r.access || '-',
           r.notes || '',
@@ -2797,18 +2902,18 @@ class HVACApp {
         ];
       });
       const colWidths = [
-        { wch: 5 }, { wch: 5 }, { wch: 24 }, { wch: 7 }, { wch: 22 },
-        { wch: 20 }, { wch: 8 }, { wch: 22 }, { wch: 20 }, { wch: 26 }, { wch: 16 }, { wch: 7 }, { wch: 18 }
+        { wch: 5 }, { wch: 24 }, { wch: 7 }, { wch: 22 }, { wch: 5 },
+        { wch: 20 }, { wch: 8 }, { wch: 16 }, { wch: 22 }, { wch: 20 }, { wch: 26 }, { wch: 16 }, { wch: 7 }, { wch: 18 }
       ];
-      return { sheetName: '⑤作業チェック表', title: '☑️ ⑤ 作業チェック表 (施設・部屋名メイン / A4縦用)', headers, rows, colWidths };
+      return { sheetName: '⑤作業チェック表', title: '☑️ ⑤ 作業チェック表 (部屋名右に済欄 / A4縦用)', headers, rows, colWidths };
     }
 
-    // ① 機器別詳細リスト（20列・作業状況列付）
+    // ① 機器別詳細リスト（22列・作業状況＆RMP/申請列付）
     if (mode === 'expanded') {
       const exp = this.getExpandedRows(records, filterUnit);
       const headers = [
         'No', '作業状況', '完了日時', 'パーク', 'エリア', '施設/アトラクション', '階層', '部屋名',
-        '空調機種別', '台数', '作業に必要なもの', 'アクセス方法',
+        '空調機種別', '台数', 'RMP要否', '事前申請', '作業に必要なもの', 'アクセス方法',
         '建物入口写真', '部屋写真', '機器写真',
         'フィルター仕様', '機番・系統', '特記事項', '階層フルパス', '登録日時'
       ];
@@ -2817,7 +2922,10 @@ class HVACApp {
         r.completed ? '完了' : '未着手',
         r.completedAt ? new Date(r.completedAt).toLocaleString('ja-JP') : '-',
         r.park, r.area, r.facility, r.floor || '-', r.room,
-        r.equipType, r.equipCount, r.equipment || '-', r.access || '-',
+        r.equipType, r.equipCount,
+        r.rmpRequired === 'yes' ? '必要' : (r.rmpRequired === 'no' ? '不要' : '-'),
+        r.permitRequired === 'yes' ? '必要' : (r.permitRequired === 'no' ? '不要' : '-'),
+        r.equipment || '-', r.access || '-',
         r.entrancePhotos.length > 0 ? `あり(${r.entrancePhotos.length}枚)` : 'なし',
         r.roomPhotos.length > 0 ? `あり(${r.roomPhotos.length}枚)` : 'なし',
         r.equipPhotos.length > 0 ? `あり(${r.equipPhotos.length}枚)` : 'なし',
@@ -2826,18 +2934,18 @@ class HVACApp {
       ]);
       const colWidths = [
         { wch: 5 }, { wch: 10 }, { wch: 18 }, { wch: 8 }, { wch: 20 }, { wch: 24 }, { wch: 8 }, { wch: 18 },
-        { wch: 20 }, { wch: 9 }, { wch: 28 }, { wch: 28 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
+        { wch: 20 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 28 }, { wch: 28 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
         { wch: 20 }, { wch: 14 }, { wch: 24 }, { wch: 42 }, { wch: 18 }
       ];
-      return { sheetName: '①機器別詳細リスト', title: '📋 ① 機器別詳細リスト (作業状況付・20列)', headers, rows, colWidths };
+      return { sheetName: '①機器別詳細リスト', title: '📋 ① 機器別詳細リスト (作業状況＆RMP・申請付)', headers, rows, colWidths };
     }
 
-    // ② 部屋別まとめリスト（1部屋1行・作業状況列付）
+    // ② 部屋別まとめリスト（1部屋1行・作業状況＆RMP/申請列付）
     if (mode === 'room_summary') {
       const headers = [
         'No', '作業状況', '完了日時', 'パーク', 'エリア', '施設/アトラクション', '階層', '部屋名',
         '合計台数', '天カセ', '床置き', '天吊り', '壁掛け', '隠蔽ダクト', '他PAC', '確認中', '全熱(HEX)', 'FCU', 'その他機器',
-        '作業に必要なもの', 'アクセス方法', 'フィルター仕様', '機番・系統', '特記事項'
+        'RMP要否', '事前申請', '作業に必要なもの', 'アクセス方法', 'フィルター仕様', '機番・系統', '特記事項'
       ];
       const rows = records.map((r, idx) => {
         const s = r.pacSubtypes || {};
@@ -2859,15 +2967,17 @@ class HVACApp {
           r.completedAt ? new Date(r.completedAt).toLocaleString('ja-JP') : '-',
           r.park, r.area, r.facility, r.floor || '-', r.room,
           `${tot}台`, cCas || '-', cFlr || '-', cCeil || '-', cWall || '-', cDuct || '-', cOth || '-', cUnk || '-', hex || '-', fcu || '-', r.otherEquipment || '-',
+          r.rmpRequired === 'yes' ? '必要' : (r.rmpRequired === 'no' ? '不要' : '-'),
+          r.permitRequired === 'yes' ? '必要' : (r.permitRequired === 'no' ? '不要' : '-'),
           r.equipment || '-', r.access || '-', r.filterSpec || '-', r.machineNo || '-', r.notes || ''
         ];
       });
       const colWidths = [
         { wch: 5 }, { wch: 10 }, { wch: 18 }, { wch: 8 }, { wch: 18 }, { wch: 22 }, { wch: 8 }, { wch: 18 },
         { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 8 }, { wch: 16 },
-        { wch: 26 }, { wch: 26 }, { wch: 18 }, { wch: 14 }, { wch: 22 }
+        { wch: 9 }, { wch: 9 }, { wch: 26 }, { wch: 26 }, { wch: 18 }, { wch: 14 }, { wch: 22 }
       ];
-      return { sheetName: '②部屋別まとめリスト', title: '🏢 ② 部屋別まとめリスト (作業状況付・1部屋1行)', headers, rows, colWidths };
+      return { sheetName: '②部屋別まとめリスト', title: '🏢 ② 部屋別まとめリスト (作業状況＆RMP・申請付)', headers, rows, colWidths };
     }
 
     // ③ 施設・階層別 集計表
@@ -2997,7 +3107,7 @@ class HVACApp {
       // モードごとの施設列・部屋列・階層列インデックス
       let facIdx = -1, floorIdx = -1, roomIdx = -1;
       if (this.exportSheetMode === 'checklist_print') {
-        facIdx = 2; floorIdx = 3; roomIdx = 4;
+        facIdx = 1; floorIdx = 2; roomIdx = 3;
       } else if (this.exportSheetMode === 'expanded') {
         facIdx = 5; floorIdx = 6; roomIdx = 7;
       } else if (this.exportSheetMode === 'room_summary') {
@@ -3024,16 +3134,23 @@ class HVACApp {
             return `<td style="text-align:center; color:#fbbf24; font-weight:700;">${val}</td>`;
           }
           if (this.exportSheetMode === 'checklist_print') {
-            if (idx === 0) {
+            if (idx === 4) {
               const isChk = val === '☑';
               return `<td style="text-align:center; font-size:15px; font-weight:800; color:${isChk ? '#34d399' : '#e2e8f0'};">${val}</td>`;
             }
-            if (idx === 5) return `<td style="color:#38bdf8; font-weight:700;">${val}</td>`;
+            if (idx === 5) {
+              if (val.includes('全熱')) return `<td class="preview-cell-hex">🔴 ${val}</td>`;
+              return `<td style="color:#38bdf8; font-weight:700;">${val}</td>`;
+            }
             if (idx === 6) return `<td style="text-align:center; color:#fbbf24; font-weight:700; white-space:nowrap;">${val}</td>`;
-            if (idx === 7) return `<td style="color:#fb923c; font-weight:600;">${val}</td>`;
+            if (idx === 8) return `<td style="color:#fb923c; font-weight:600;">${val}</td>`;
           }
           if (idx === 8 && this.exportSheetMode === 'expanded') {
+            if (val.includes('全熱')) return `<td class="preview-cell-hex">🔴 ${val}</td>`;
             return `<td style="color:#38bdf8; font-weight:700;">● ${val}</td>`;
+          }
+          if (idx === 1 && this.exportSheetMode === 'equip_summary' && val.includes('全熱')) {
+            return `<td class="preview-cell-hex">🔴 ${val}</td>`;
           }
           if ((idx === 9 && this.exportSheetMode === 'expanded') || (idx === 8 && this.exportSheetMode === 'room_summary')) {
             return `<td style="text-align:center; color:#fbbf24; font-weight:700; white-space:nowrap;">${val}</td>`;
@@ -3224,6 +3341,8 @@ class HVACApp {
             equipment: r.equipment,
             access: r.access,
             notes: r.notes,
+            rmpRequired: r.rmpRequired || '',
+            permitRequired: r.permitRequired || '',
             completedAt: r.completedAt,
             equipItems: [],
             equipNumSum: 0,
@@ -3530,7 +3649,11 @@ class HVACApp {
         if (r.access) reqParts.push(`<span class="paper-req-access">${this.escapeHtml(r.access)}</span>`);
         const reqHtml = reqParts.join('');
 
-        const notesHtml = r.notes ? `<span class="paper-notes-text">${this.escapeHtml(r.notes)}</span>` : '';
+        const flagPills = [];
+        if (r.rmpRequired === 'yes') flagPills.push('<span class="paper-badge-rmp">🔒RMP</span>');
+        if (r.permitRequired === 'yes') flagPills.push('<span class="paper-badge-permit">📝事前申請</span>');
+        const flagHtml = flagPills.length > 0 ? `<span class="paper-flag-row">${flagPills.join('')}</span>` : '';
+        const notesHtml = `${flagHtml}${r.notes ? `<span class="paper-notes-text">${this.escapeHtml(r.notes)}</span>` : ''}`;
 
         // 済セル表示（デフォルト 'blank' は□なしの枠のみ記入用、'box' で□付、'sync' で完了✔反映）
         let checkCellHtml = '';
@@ -3543,8 +3666,8 @@ class HVACApp {
         return `
           <tr class="${rowClasses}">
             <td class="col-no">${r.no}</td>
-            <td class="col-chk">${checkCellHtml}</td>
             <td class="col-loc">${locHtml}</td>
+            <td class="col-chk">${checkCellHtml}</td>
             <td class="col-eqp">${equipCellHtml}</td>
             <td class="col-req">${reqHtml}</td>
             <td class="col-nte">${notesHtml}</td>
@@ -3556,8 +3679,8 @@ class HVACApp {
         <table class="a4-print-table">
           <colgroup>
             <col class="col-no">
-            <col class="col-chk">
             <col class="col-loc">
+            <col class="col-chk">
             <col class="col-eqp">
             <col class="col-req">
             <col class="col-nte">
@@ -3578,8 +3701,8 @@ class HVACApp {
             </tr>
             <tr>
               <th class="col-no">No</th>
-              <th class="col-chk">済</th>
               <th class="col-loc">階層 / 部屋名</th>
+              <th class="col-chk">済</th>
               <th class="col-eqp">${density === 'room_compact' ? '点検機器・台数 (個別□)' : '点検対象機器・台数'}</th>
               <th class="col-req">必要なもの / アクセス</th>
               <th class="col-nte">備考・特記事項</th>
@@ -4468,15 +4591,22 @@ class HVACApp {
   }
 
   renderCheckFilterButtonsAndChips() {
-    const mf = this.checkMultiFilters || { park: [], area: [], facility: [], floor: [], unitType: [], equipment: [] };
+    const mf = this.checkMultiFilters || { park: [], area: [], facility: [], floor: [], unitType: [], equipment: [], rmp: [], permit: [] };
     const configs = [
       { key: 'park', id: 'check-filter-btn-park', icon: '🏰', def: '全パーク', labelName: 'パーク' },
       { key: 'area', id: 'check-filter-btn-area', icon: '🗺️', def: '全エリア (複数可)', labelName: 'エリア' },
       { key: 'facility', id: 'check-filter-btn-facility', icon: '🏢', def: '全施設 (複数可)', labelName: '施設' },
       { key: 'floor', id: 'check-filter-btn-floor', icon: '📶', def: '全階層 (複数可)', labelName: '階層' },
       { key: 'unitType', id: 'check-filter-btn-unitType', icon: '❄️', def: '全空調機種 (複数可)', labelName: '機種' },
-      { key: 'equipment', id: 'check-filter-btn-equipment', icon: '🪜', def: '全機材・脚立 (複数可)', labelName: '機材' }
+      { key: 'equipment', id: 'check-filter-btn-equipment', icon: '🪜', def: '全機材・脚立 (複数可)', labelName: '機材' },
+      { key: 'rmp', id: 'check-filter-btn-rmp', icon: '🔒', def: '全RMP設定 (複数可)', labelName: 'RMP' },
+      { key: 'permit', id: 'check-filter-btn-permit', icon: '📝', def: '全事前申請 (複数可)', labelName: '事前申請' }
     ];
+
+    const flagDispMap = {
+      rmp: { yes: 'RMP必要', no: 'RMP不要', unset: 'RMP未設定', memo_rmp: 'メモRMP有' },
+      permit: { yes: '事前申請要', no: '申請不要', unset: '申請未設定' }
+    };
 
     configs.forEach(c => {
       const btn = document.getElementById(c.id);
@@ -4488,7 +4618,7 @@ class HVACApp {
         if (arr.length === 0) {
           labelEl.textContent = `${c.icon} ${c.def}`;
         } else if (arr.length === 1) {
-          let disp = c.key === 'unitType' ? this.getUnitTypeLabel(arr[0]) : arr[0];
+          let disp = c.key === 'unitType' ? this.getUnitTypeLabel(arr[0]) : (flagDispMap[c.key]?.[arr[0]] || arr[0]);
           if (disp === '__SELF_ONLY__') disp = '直接作成のみ';
           labelEl.textContent = `${c.icon} ${disp}`;
         } else {
@@ -4512,7 +4642,7 @@ class HVACApp {
     }
     configs.forEach(c => {
       (mf[c.key] || []).forEach(val => {
-        let disp = c.key === 'unitType' ? this.getUnitTypeLabel(val) : val;
+        let disp = c.key === 'unitType' ? this.getUnitTypeLabel(val) : (flagDispMap[c.key]?.[val] || val);
         if (disp === '__SELF_ONLY__') disp = '直接作成のみ';
         allChips.push(`
           <button type="button" class="active-filter-chip" title="タップで解除" onclick="app.removeCheckMultiFilterChip('${c.key}', '${this.escapeHtml(val).replace(/'/g, "\\'")}')">
@@ -4558,7 +4688,9 @@ class HVACApp {
       facility: '🏢 施設・アトラクションを複数選択',
       floor: '📶 階層を複数選択',
       unitType: '❄️ 空調機種を複数選択',
-      equipment: '🪜 必要な機材・アクセスを複数選択'
+      equipment: '🪜 必要な機材・アクセスを複数選択',
+      rmp: '🔒 RMP（ライドモーションプロテクト）要否を選択',
+      permit: '📝 事前申請の要否を選択'
     };
     const titleEl = document.getElementById('multi-filter-modal-title');
     if (titleEl) titleEl.textContent = titles[key] || '複数選択';
@@ -4684,6 +4816,23 @@ class HVACApp {
       });
     }
 
+    if (key === 'rmp') {
+      return [
+        { value: 'yes', label: '🔒 RMP必要', sub: 'ステータス設定済み', count: recs.filter(r => r.rmpRequired === 'yes').length },
+        { value: 'no', label: '○ RMP不要', sub: 'ステータス設定済み', count: recs.filter(r => r.rmpRequired === 'no').length },
+        { value: 'unset', label: '❓ RMP未設定 (抜け漏れ確認)', sub: 'RMP要否がまだ未設定', count: recs.filter(r => r.rmpRequired !== 'yes' && r.rmpRequired !== 'no').length },
+        { value: 'memo_rmp', label: '⚠️ メモに「RMP」含む・要確認', sub: '備考/アクセスにRMP記載あり', count: recs.filter(r => this.recordMentionsRmp(r)).length }
+      ];
+    }
+
+    if (key === 'permit') {
+      return [
+        { value: 'yes', label: '📝 事前申請必要', sub: '申請ステータスあり', count: recs.filter(r => r.permitRequired === 'yes').length },
+        { value: 'no', label: '○ 事前申請不要', sub: '申請不要に設定済み', count: recs.filter(r => r.permitRequired === 'no').length },
+        { value: 'unset', label: '❓ 事前申請未設定', sub: '要否がまだ未設定', count: recs.filter(r => r.permitRequired !== 'yes' && r.permitRequired !== 'no').length }
+      ];
+    }
+
     return items;
   }
 
@@ -4805,6 +4954,29 @@ class HVACApp {
           return combined.includes(kw);
         });
         if (!matched) return false;
+      }
+
+      // RMP（ライドモーションプロテクト）フィルタ
+      if (mf.rmp && mf.rmp.length > 0) {
+        const matchedRmp = mf.rmp.some(v => {
+          if (v === 'yes') return r.rmpRequired === 'yes';
+          if (v === 'no') return r.rmpRequired === 'no';
+          if (v === 'unset') return r.rmpRequired !== 'yes' && r.rmpRequired !== 'no';
+          if (v === 'memo_rmp') return this.recordMentionsRmp(r);
+          return false;
+        });
+        if (!matchedRmp) return false;
+      }
+
+      // 事前申請フィルタ
+      if (mf.permit && mf.permit.length > 0) {
+        const matchedPermit = mf.permit.some(v => {
+          if (v === 'yes') return r.permitRequired === 'yes';
+          if (v === 'no') return r.permitRequired === 'no';
+          if (v === 'unset') return r.permitRequired !== 'yes' && r.permitRequired !== 'no';
+          return false;
+        });
+        if (!matchedPermit) return false;
       }
 
       // 高度なあいまい・部分一致検索 (ひらがな/カタカナ相互一致、全半角正規化、複数ワードAND一致対応)
@@ -5062,8 +5234,12 @@ class HVACApp {
       statusTagHtml = `<span class="check-status-tag pending">0/${comp.totalCount}</span>`;
     }
 
-    // 付帯メタ情報（必要なもの・アクセス・フィルター・備考・完了日時）を1行に集約
+    // 付帯メタ情報（RMP・事前申請・必要なもの・アクセス・フィルター・備考・完了日時）を1行に集約
     const metaParts = [];
+    if (r.rmpRequired === 'yes') metaParts.push('<span class="check-tag check-tag-rmp" title="RMP必要">🔒 RMP要</span>');
+    else if (r.rmpRequired === 'no') metaParts.push('<span class="check-tag check-tag-rmp-no" title="RMP不要">RMP不要</span>');
+    if (r.permitRequired === 'yes') metaParts.push('<span class="check-tag check-tag-permit" title="事前申請必要">📝 申請要</span>');
+    else if (r.permitRequired === 'no') metaParts.push('<span class="check-tag check-tag-permit-no" title="事前申請不要">申請不要</span>');
     if (r.filterSpec) metaParts.push(`<span class="check-tag check-tag-filter" title="フィルター仕様">⚙️ ${this.escapeHtml(r.filterSpec)}</span>`);
     if (r.machineNo) metaParts.push(`<span class="check-tag check-tag-filter" title="機番・系統">#️⃣ ${this.escapeHtml(r.machineNo)}</span>`);
     if (r.equipment) metaParts.push(`<span class="check-tag check-tag-gear" title="必要なもの">🪜 ${this.escapeHtml(r.equipment)}</span>`);
@@ -5240,6 +5416,228 @@ class HVACApp {
     this.showToast(`✨ ${targets.length} 件の【${targetName}】を一括で ${actionName} に更新しました！`);
   }
 
+  // ================= 9.5. RMP・事前申請 まとめて一括設定モーダル =================
+  openBulkStatusModal(context = 'list') {
+    this.bulkStatusContext = context;
+    const srcSel = document.getElementById('bulk-status-source-select');
+    if (srcSel) srcSel.value = 'current';
+    const searchInp = document.getElementById('bulk-status-search-input');
+    if (searchInp) searchInp.value = '';
+
+    const rmpApply = document.getElementById('bulk-apply-rmp-select');
+    const permitApply = document.getElementById('bulk-apply-permit-select');
+    if (rmpApply) rmpApply.value = '__NOCHANGE__';
+    if (permitApply) permitApply.value = '__NOCHANGE__';
+
+    this.renderBulkStatusList(true);
+    document.getElementById('bulk-status-modal')?.classList.remove('hidden');
+  }
+
+  closeBulkStatusModal() {
+    document.getElementById('bulk-status-modal')?.classList.add('hidden');
+  }
+
+  getBulkStatusVisibleRecords() {
+    const srcMode = document.getElementById('bulk-status-source-select')?.value || 'current';
+    const query = (document.getElementById('bulk-status-search-input')?.value || '').trim();
+
+    let list;
+    if (srcMode === 'current') {
+      list = this.bulkStatusContext === 'checklist'
+        ? this.getFilteredChecklistRecords()
+        : this.getFilteredAndSortedRecords(false);
+    } else if (srcMode === 'rmp_unset') {
+      list = this.records.filter(r => r.rmpRequired !== 'yes' && r.rmpRequired !== 'no');
+    } else if (srcMode === 'permit_unset') {
+      list = this.records.filter(r => r.permitRequired !== 'yes' && r.permitRequired !== 'no');
+    } else if (srcMode === 'memo_rmp') {
+      list = this.records.filter(r => this.recordMentionsRmp(r));
+    } else {
+      list = [...this.records];
+    }
+
+    if (query) {
+      list = list.filter(r => this.matchesSearchQuery(this.buildRecordSearchText(r), query));
+    }
+
+    // 見やすく施設順に整理
+    const parkRank = { TDS: 1, TDL: 2, HOTEL: 3, OTHER: 4 };
+    return [...list].sort((a, b) => {
+      const pDiff = (parkRank[a.park] || 9) - (parkRank[b.park] || 9);
+      if (pDiff !== 0) return pDiff;
+      const aDiff = (a.area || '').localeCompare(b.area || '', 'ja');
+      if (aDiff !== 0) return aDiff;
+      const fDiff = (a.facility || '').localeCompare(b.facility || '', 'ja');
+      if (fDiff !== 0) return fDiff;
+      return this.parseFloorOrder(a.floor) - this.parseFloorOrder(b.floor) || (a.room || '').localeCompare(b.room || '', 'ja');
+    });
+  }
+
+  renderBulkStatusList(resetSelection = false) {
+    const container = document.getElementById('bulk-status-list');
+    if (!container) return;
+    const records = this.getBulkStatusVisibleRecords();
+
+    if (resetSelection) {
+      this.bulkStatusSelectedIds = new Set(records.map(r => r.id));
+    }
+
+    if (records.length === 0) {
+      container.innerHTML = `<div style="text-align:center; padding:24px; color:#94a3b8; font-size:13px;">該当する部屋データがありません</div>`;
+      this.updateBulkStatusSummary(records);
+      return;
+    }
+
+    const groups = [];
+    records.forEach(r => {
+      const key = `${r.park || ''}||${r.area || ''}||${r.facility || ''}`;
+      const last = groups[groups.length - 1];
+      if (last && last.key === key) {
+        last.items.push(r);
+      } else {
+        groups.push({ key, park: r.park, area: r.area, facility: r.facility || '(施設未設定)', items: [r] });
+      }
+    });
+
+    container.innerHTML = groups.map((g, gIdx) => {
+      const allGroupSelected = g.items.every(it => this.bulkStatusSelectedIds.has(it.id));
+      const encodedIds = g.items.map(it => it.id).join(',');
+      const itemsHtml = g.items.map(r => {
+        const isSel = this.bulkStatusSelectedIds.has(r.id);
+        const rmpTag = r.rmpRequired === 'yes'
+          ? '<span class="badge-rmp-yes">🔒RMP要</span>'
+          : (r.rmpRequired === 'no' ? '<span class="badge-rmp-no">RMP不要</span>' : '<span class="text-xs text-muted">RMP:-</span>');
+        const permitTag = r.permitRequired === 'yes'
+          ? '<span class="badge-permit-yes">📝申請要</span>'
+          : (r.permitRequired === 'no' ? '<span class="badge-permit-no">申請不要</span>' : '<span class="text-xs text-muted">申請:-</span>');
+        const hasRmpMention = this.recordMentionsRmp(r);
+        const memoHint = (r.notes || hasRmpMention)
+          ? `<span class="bulk-room-memo-hint">${hasRmpMention ? '💡[メモにRMP記載あり] ' : ''}${this.escapeHtml((r.notes || '').slice(0, 42))}${(r.notes || '').length > 42 ? '…' : ''}</span>`
+          : '';
+        const safeId = this.escapeHtml(r.id).replace(/'/g, "\\'");
+
+        return `
+          <div class="mf-option-item ${isSel ? 'is-selected' : ''}" onclick="app.toggleBulkStatusItem('${safeId}')">
+            <div class="mf-option-left">
+              <span class="mf-option-check">${isSel ? '✔' : ''}</span>
+              <div class="mf-option-texts">
+                <span class="mf-option-name">${r.floor ? `[${this.escapeHtml(r.floor)}] ` : ''}${this.escapeHtml(r.room)}</span>
+                ${memoHint}
+              </div>
+            </div>
+            <div style="display:flex; gap:3px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;">
+              ${rmpTag}
+              ${permitTag}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const safeGroupIds = this.escapeHtml(encodedIds).replace(/'/g, "\\'");
+      return `
+        <div class="bulk-fac-group-hd">
+          <span>🏢 ${this.escapeHtml(g.facility)} <small style="color:#94a3b8; font-weight:500;">[${this.escapeHtml(g.park)}] (${g.items.length}室)</small></span>
+          <button type="button" class="bulk-fac-toggle-btn" onclick="app.toggleBulkStatusFacility('${safeGroupIds}')">
+            ${allGroupSelected ? '⬜ 施設解除' : '☑️ 施設全選択'}
+          </button>
+        </div>
+        ${itemsHtml}
+      `;
+    }).join('');
+
+    this.updateBulkStatusSummary(records);
+  }
+
+  updateBulkStatusSummary(visibleRecords = null) {
+    const el = document.getElementById('bulk-status-selected-summary');
+    if (!el) return;
+    const vis = visibleRecords || this.getBulkStatusVisibleRecords();
+    const selInVis = vis.filter(r => this.bulkStatusSelectedIds.has(r.id)).length;
+    el.textContent = `表示中 ${vis.length}件中 ${selInVis}件を選択中（全体選択: ${this.bulkStatusSelectedIds.size}件）`;
+  }
+
+  toggleBulkStatusItem(id) {
+    if (this.bulkStatusSelectedIds.has(id)) {
+      this.bulkStatusSelectedIds.delete(id);
+    } else {
+      this.bulkStatusSelectedIds.add(id);
+    }
+    this.renderBulkStatusList(false);
+  }
+
+  toggleBulkStatusFacility(commaIds) {
+    const ids = (commaIds || '').split(',').filter(Boolean);
+    if (ids.length === 0) return;
+    const allSel = ids.every(id => this.bulkStatusSelectedIds.has(id));
+    ids.forEach(id => {
+      if (allSel) this.bulkStatusSelectedIds.delete(id);
+      else this.bulkStatusSelectedIds.add(id);
+    });
+    this.renderBulkStatusList(false);
+  }
+
+  selectAllBulkStatusItems(selectAll) {
+    const vis = this.getBulkStatusVisibleRecords();
+    if (selectAll) {
+      vis.forEach(r => this.bulkStatusSelectedIds.add(r.id));
+    } else {
+      vis.forEach(r => this.bulkStatusSelectedIds.delete(r.id));
+    }
+    this.renderBulkStatusList(false);
+  }
+
+  selectBulkMemoRmpItems() {
+    const vis = this.getBulkStatusVisibleRecords();
+    this.bulkStatusSelectedIds.clear();
+    let hitCount = 0;
+    vis.forEach(r => {
+      if (this.recordMentionsRmp(r)) {
+        this.bulkStatusSelectedIds.add(r.id);
+        hitCount++;
+      }
+    });
+    this.renderBulkStatusList(false);
+    if (hitCount > 0) {
+      const rmpSel = document.getElementById('bulk-apply-rmp-select');
+      if (rmpSel) rmpSel.value = 'yes';
+      this.showToast(`💡 メモ等に「RMP」が含まれる ${hitCount}件を選択しました（下の反映ボタンで一括セットできます）`);
+    } else {
+      this.showToast('現在表示中にメモ等で「RMP」と記載された部屋はありませんでした', true);
+    }
+  }
+
+  async execBulkStatusUpdate() {
+    const rmpVal = document.getElementById('bulk-apply-rmp-select')?.value;
+    const permitVal = document.getElementById('bulk-apply-permit-select')?.value;
+
+    if (rmpVal === '__NOCHANGE__' && permitVal === '__NOCHANGE__') {
+      this.showToast('「RMP」または「事前申請」の変更内容を選択してください', true);
+      return;
+    }
+
+    const targets = this.records.filter(r => this.bulkStatusSelectedIds.has(r.id));
+    if (targets.length === 0) {
+      this.showToast('対象となる部屋が1件も選択されていません', true);
+      return;
+    }
+
+    const now = new Date().toISOString();
+    for (const r of targets) {
+      if (rmpVal !== '__NOCHANGE__') r.rmpRequired = rmpVal;
+      if (permitVal !== '__NOCHANGE__') r.permitRequired = permitVal;
+      r.updatedAt = now;
+      await this.saveRecord(r);
+    }
+
+    this.closeBulkStatusModal();
+    this.renderCheckFilterButtonsAndChips();
+    this.renderChecklistView();
+    this.renderRecordsList();
+    this.renderSpreadsheetPreview();
+    this.renderReportCards();
+    this.showToast(`✅ ${targets.length}件のRMP・事前申請ステータスを一括更新しました！`);
+  }
+
   // 作業サマリー集計バー
   renderCheckStatsBar(records) {
     const bar = document.getElementById('check-stats-bar');
@@ -5334,6 +5732,14 @@ class HVACApp {
               <th>⚙️ フィルター仕様</th>
               <td>${this.escapeHtml(r.filterSpec || '-')} ${r.machineNo ? `(機番: ${this.escapeHtml(r.machineNo)})` : ''}</td>
             </tr>
+            ${(r.rmpRequired || r.permitRequired) ? `
+            <tr>
+              <th>🔒 RMP / 事前申請</th>
+              <td>
+                ${r.rmpRequired === 'yes' ? '<span style="color:#dc2626; font-weight:800; margin-right:8px;">🔒 RMP必要</span>' : (r.rmpRequired === 'no' ? '<span style="color:#64748b; margin-right:8px;">RMP不要</span>' : '')}
+                ${r.permitRequired === 'yes' ? '<span style="color:#7e22ce; font-weight:800;">📝 事前申請必要</span>' : (r.permitRequired === 'no' ? '<span style="color:#64748b;">事前申請不要</span>' : '')}
+              </td>
+            </tr>` : ''}
             ${r.notes ? `<tr><th>📝 特記事項・安全注意</th><td>${this.escapeHtml(r.notes)}</td></tr>` : ''}
           </table>
 
@@ -5442,6 +5848,11 @@ class HVACApp {
       'OTHER': 'other その他'
     }[r.park] || '';
 
+    const flagKeywords = [
+      r.rmpRequired === 'yes' ? 'RMP必要 要RMP rmpあり' : (r.rmpRequired === 'no' ? 'RMP不要' : ''),
+      r.permitRequired === 'yes' ? '事前申請必要 申請要 申請必要' : (r.permitRequired === 'no' ? '事前申請不要 申請不要' : '')
+    ].filter(Boolean).join(' ');
+
     return [
       r.resort || '',
       r.park || '',
@@ -5451,6 +5862,7 @@ class HVACApp {
       r.floor || '',
       r.room || '',
       equipParts,
+      flagKeywords,
       r.equipment || '',
       r.access || '',
       r.filterSpec || '',

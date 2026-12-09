@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-6.png?v=8">
   <link rel="apple-touch-icon-precomposed" href="apple-touch-icon-6.png?v=8">
   <title>TDR空調設備 現場リスト管理</title>
-  <link rel="stylesheet" href="styles.css?v=41">
+  <link rel="stylesheet" href="styles.css?v=42">
   <!-- SheetJS (Excel出力用 CDN & フォールバック / asyncでオフライン起動をブロックしない) -->
   <script async src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
 </head>
@@ -518,6 +518,28 @@
               <label for="notes-input" class="form-label">特記事項・安全上の注意</label>
               <input type="text" id="notes-input" class="form-input" placeholder="例: 天井低め頭上注意, 足元グレーチングあり">
             </div>
+
+            <!-- RMP（ライドモーションプロテクト）・事前申請ステータス -->
+            <div class="status-flags-input-grid mt-2">
+              <div class="form-group">
+                <label class="form-label">🔒 RMP（ライドモーションプロテクト）</label>
+                <input type="hidden" id="rmp-required-input" value="">
+                <div class="flag-toggle-group" id="rmp-toggle-group">
+                  <button type="button" class="flag-toggle-btn active" data-val="">未設定</button>
+                  <button type="button" class="flag-toggle-btn is-yes-rmp" data-val="yes">🔒 必要</button>
+                  <button type="button" class="flag-toggle-btn is-no" data-val="no">○ 不要</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">📝 事前申請の要否</label>
+                <input type="hidden" id="permit-required-input" value="">
+                <div class="flag-toggle-group" id="permit-toggle-group">
+                  <button type="button" class="flag-toggle-btn active" data-val="">未設定</button>
+                  <button type="button" class="flag-toggle-btn is-yes-permit" data-val="yes">📝 申請必要</button>
+                  <button type="button" class="flag-toggle-btn is-no" data-val="no">○ 不要</button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- 登録ボタン (下部フローティング対応) -->
@@ -617,6 +639,19 @@
               <option value="pending">⏳ 未着手のみ</option>
               <option value="completed">✅ 完了のみ</option>
             </select>
+            <select id="filter-rmp-select" class="form-select select-sm">
+              <option value="">🔒 RMP: すべて</option>
+              <option value="yes">🔒 RMP必要のみ</option>
+              <option value="no">○ RMP不要のみ</option>
+              <option value="unset">❓ RMP未設定 (抜け確認)</option>
+              <option value="memo_rmp_unset">⚠️ メモにRMP有・未設定</option>
+            </select>
+            <select id="filter-permit-select" class="form-select select-sm">
+              <option value="">📝 事前申請: すべて</option>
+              <option value="yes">📝 申請必要のみ</option>
+              <option value="no">○ 申請不要のみ</option>
+              <option value="unset">❓ 申請未設定</option>
+            </select>
           </div>
 
           <!-- 並べ替え（ソート）＆フィルタリセット行 -->
@@ -635,6 +670,13 @@
               </select>
             </div>
             <button type="button" id="reset-filters-btn" class="btn btn-sub btn-sm">🔄 条件リセット</button>
+          </div>
+
+          <!-- まとめて設定アクションバー -->
+          <div class="mt-2">
+            <button type="button" id="list-open-bulk-status-btn" class="btn btn-sub btn-sm btn-block btn-bulk-status-trigger" onclick="app.openBulkStatusModal('list')">
+              <span>⚙️ 表示中のデータに「RMP・事前申請」をまとめて設定・整理</span>
+            </button>
           </div>
         </div>
 
@@ -699,13 +741,18 @@
             </button>
           </div>
 
-          <!-- 紙チェック表印刷・シート出力連携バー -->
+          <!-- 紙チェック表印刷・シート出力連携・一括設定バー -->
           <div class="check-paper-export-row mt-2">
             <button type="button" id="check-open-print-btn" class="btn btn-sm btn-paper-print">
               <span>🖨️ 表示中をA4縦チェック表で印刷 / PDF</span>
             </button>
             <button type="button" id="check-goto-sheet-btn" class="btn btn-sm btn-sub">
               <span>📊 シート出力へ</span>
+            </button>
+          </div>
+          <div class="mt-2">
+            <button type="button" id="check-open-bulk-status-btn" class="btn btn-sm btn-sub btn-block btn-bulk-status-trigger" onclick="app.openBulkStatusModal('checklist')">
+              <span>⚙️ RMP・事前申請をまとめて設定・整理する</span>
             </button>
           </div>
         </div>
@@ -772,6 +819,14 @@
             </button>
             <button type="button" class="multi-filter-btn" id="check-filter-btn-equipment" onclick="app.openCheckMultiFilter('equipment')">
               <span class="mf-label">🪜 全機材・脚立 (複数可)</span>
+              <span class="mf-arrow">▼</span>
+            </button>
+            <button type="button" class="multi-filter-btn" id="check-filter-btn-rmp" onclick="app.openCheckMultiFilter('rmp')">
+              <span class="mf-label">🔒 全RMP設定 (複数可)</span>
+              <span class="mf-arrow">▼</span>
+            </button>
+            <button type="button" class="multi-filter-btn" id="check-filter-btn-permit" onclick="app.openCheckMultiFilter('permit')">
+              <span class="mf-label">📝 全事前申請 (複数可)</span>
               <span class="mf-arrow">▼</span>
             </button>
           </div>
@@ -1227,6 +1282,67 @@
       </div>
     </div>
 
+    <!-- RMP・事前申請 まとめて一括設定モーダル -->
+    <div id="bulk-status-modal" class="modal-overlay hidden no-print">
+      <div class="modal-card modal-card-multi-filter" style="max-width: 620px; max-height: 92vh;">
+        <div class="modal-header">
+          <h3>⚙️ RMP・事前申請 まとめて一括設定</h3>
+          <button type="button" id="close-bulk-status-btn" class="btn-clear">✕</button>
+        </div>
+
+        <div class="multi-filter-toolbar">
+          <div class="filter-grid" style="grid-template-columns: 1fr 1fr;">
+            <select id="bulk-status-source-select" class="form-select select-sm">
+              <option value="current">🔍 現在の絞り込み対象を表示</option>
+              <option value="all">📋 登録データ全件</option>
+              <option value="rmp_unset">❓ RMP未設定のみ</option>
+              <option value="permit_unset">❓ 事前申請未設定のみ</option>
+              <option value="memo_rmp">⚠️ メモ/備考に「RMP」含む</option>
+            </select>
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="bulk-status-search-input" class="form-input search-input" placeholder="施設・部屋名検索 (-単語 除外)" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="multi-filter-quick-row mt-2" style="flex-wrap: wrap; gap: 6px;">
+            <button type="button" id="bulk-status-select-all-btn" class="btn btn-sub btn-sm">☑️ 表示中を全選択</button>
+            <button type="button" id="bulk-status-clear-all-btn" class="btn btn-sub btn-sm">⬜ 全解除</button>
+            <button type="button" id="bulk-status-pick-memo-rmp-btn" class="btn btn-sub btn-sm" style="border-color:#f59e0b; color:#fbbf24;">💡 メモに「RMP」がある部屋だけ選択</button>
+          </div>
+          <div class="text-xs text-muted mt-1" id="bulk-status-selected-summary">選択中: 0件</div>
+        </div>
+
+        <div id="bulk-status-list" class="multi-filter-options-list">
+          <!-- JSで施設グループごとに動的描画 -->
+        </div>
+
+        <div class="modal-footer multi-filter-footer" style="gap: 8px;">
+          <div class="bulk-status-apply-panel">
+            <div class="bulk-apply-row">
+              <span class="bulk-apply-label">🔒 RMP:</span>
+              <select id="bulk-apply-rmp-select" class="form-select select-sm">
+                <option value="__NOCHANGE__">— 変更しない —</option>
+                <option value="yes">🔒 RMP必要にする</option>
+                <option value="no">○ RMP不要にする</option>
+                <option value="">❓ 未設定に戻す</option>
+              </select>
+            </div>
+            <div class="bulk-apply-row mt-1">
+              <span class="bulk-apply-label">📝 事前申請:</span>
+              <select id="bulk-apply-permit-select" class="form-select select-sm">
+                <option value="__NOCHANGE__">— 変更しない —</option>
+                <option value="yes">📝 事前申請必要にする</option>
+                <option value="no">○ 事前申請不要にする</option>
+                <option value="">❓ 未設定に戻す</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" id="exec-bulk-status-btn" class="btn btn-primary btn-block mt-2">✅ 選択した部屋にまとめて反映する</button>
+        </div>
+      </div>
+    </div>
+
     <!-- トースト通知 -->
     <div id="toast" class="toast hidden"></div>
   </div>
@@ -1237,13 +1353,13 @@
   <!-- QRコード生成ライブラリ (完全オフライン対応) -->
   <script src="qrcode.min.js"></script>
   <!-- マスターデータとアプリケーションスクリプト -->
-  <script src="master-data.js?v=41"></script>
-  <script src="app.js?v=41"></script>
+  <script src="master-data.js?v=42"></script>
+  <script src="app.js?v=42"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', async () => {
         try {
-          const reg = await navigator.serviceWorker.register('./service-worker.js?v=41', { updateViaCache: 'none' });
+          const reg = await navigator.serviceWorker.register('./service-worker.js?v=42', { updateViaCache: 'none' });
           if (reg && reg.update) reg.update();
         } catch (err) {
           console.warn('SW registration failed:', err);
